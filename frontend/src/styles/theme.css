@@ -1,0 +1,150 @@
+@import "tailwindcss";
+@font-face {
+  font-family: Geist;
+  src: url("../../node_modules/geist/dist/fonts/geist-sans/Geist-Variable.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+:root, [data-theme="dark"] {
+  color-scheme: dark;
+  --background: #090B0D;
+  --foreground: #F5F7FA;
+  --sidebar: #0D1116;
+  --sidebar-foreground: #F5F7FA;
+  --surface: #11151A;
+  --surface-foreground: #F5F7FA;
+  --surface-elevated: #171C22;
+  --surface-floating: #1B2128;
+  --secondary-foreground: #A8B3C2;
+  --muted-foreground: #7E8A98;
+  --border: #232A33;
+  --border-strong: #35404A;
+  --divider: #1B2128;
+  --input: #0D1116;
+  --input-border: #52606E;
+  --primary: #67A9C6;
+  --primary-foreground: #090B0D;
+  --primary-hover: #7DB7D0;
+  --primary-active: #5594B0;
+  --accent: #1A2B34;
+  --accent-foreground: #87BED5;
+  --focus-ring: #67A9C6;
+  --success: #32C48D;
+  --success-background: #123127;
+  --warning: #F5B942;
+  --warning-background: #322815;
+  --destructive: #F05D5E;
+  --destructive-background: #321D20;
+  --info: #67A9C6;
+  --skeleton: #232A33;
+  --overlay: rgb(0 0 0 / .65);
+  --chart-primary: #67A9C6;
+  --chart-secondary: #A8B3C2;
+  --shadow-sm: 0 2px 6px rgb(0 0 0 / .16);
+  --shadow-md: 0 8px 24px rgb(0 0 0 / .24);
+  --shadow-lg: 0 24px 64px rgb(0 0 0 / .36);
+  --inset-highlight: inset 0 1px 0 rgb(255 255 255 / .04);
+}
+[data-theme="light"] {
+  color-scheme: light;
+  --background: #F7F9FB;
+  --foreground: #111827;
+  --sidebar: #FFFFFF;
+  --sidebar-foreground: #111827;
+  --surface: #FFFFFF;
+  --surface-foreground: #111827;
+  --surface-elevated: #F1F5F8;
+  --surface-floating: #FFFFFF;
+  --secondary-foreground: #4B5563;
+  --muted-foreground: #6B7280;
+  --border: #D9E1E7;
+  --border-strong: #BAC8D2;
+  --divider: #E8EDF1;
+  --input: #F7F9FB;
+  --input-border: #81919E;
+  --primary: #28627B;
+  --primary-foreground: #FFFFFF;
+  --primary-hover: #20536A;
+  --primary-active: #194358;
+  --accent: #E4F0F5;
+  --accent-foreground: #20536A;
+  --focus-ring: #28627B;
+  --success: #087A51;
+  --success-background: #E2F4EB;
+  --warning: #9A650B;
+  --warning-background: #FFF1D5;
+  --destructive: #B91C1C;
+  --destructive-background: #FDE8E8;
+  --info: #28627B;
+  --skeleton: #E8EDF1;
+  --overlay: rgb(15 23 42 / .45);
+  --chart-primary: #28627B;
+  --chart-secondary: #6B7280;
+  --shadow-sm: 0 2px 6px rgb(15 23 42 / .04);
+  --shadow-md: 0 8px 24px rgb(15 23 42 / .08);
+  --shadow-lg: 0 24px 64px rgb(15 23 42 / .12);
+  --inset-highlight: inset 0 1px 0 rgb(255 255 255 / .70);
+}
+@theme inline {
+  --font-sans: Geist, ui-sans-serif, system-ui, sans-serif;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-surface: var(--surface);
+  --color-surface-foreground: var(--surface-foreground);
+  --color-surface-elevated: var(--surface-elevated);
+  --color-surface-floating: var(--surface-floating);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-divider: var(--divider);
+  --color-input: var(--input);
+  --color-input-border: var(--input-border);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-active: var(--primary-active);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-focus-ring: var(--focus-ring);
+  --color-success: var(--success);
+  --color-success-background: var(--success-background);
+  --color-warning: var(--warning);
+  --color-warning-background: var(--warning-background);
+  --color-destructive: var(--destructive);
+  --color-destructive-background: var(--destructive-background);
+  --color-info: var(--info);
+  --color-skeleton: var(--skeleton);
+  --color-overlay: var(--overlay);
+  --color-chart-primary: var(--chart-primary);
+  --color-chart-secondary: var(--chart-secondary);
+}
+:root {
+  --ease-out: cubic-bezier(.22, 1, .36, 1);
+  --t-icon: 150ms; --t-button: 180ms; --t-press: 120ms; --t-input: 150ms;
+  --t-card: 250ms; --t-spotlight: 250ms; --t-indicator: 250ms; --t-dropdown: 180ms;
+  --t-dialog: 280ms; --t-dialog-exit: 180ms; --t-toast: 200ms; --t-sidebar: 300ms;
+  --t-heading: 450ms; --t-component: 400ms; --t-blur: 450ms; --t-number: 350ms;
+  --t-receipt: 500ms; --t-progress: 600ms; --t-chart: 650ms;
+  --t-stagger: 60ms; --t-stagger-max: 240ms; --t-theme: 200ms;
+  --radius-control: 9px; --radius-menu: 12px; --radius-card: 16px; --radius-dialog: 20px;
+  --space-card: 24px; --sidebar-expanded: 240px; --sidebar-collapsed: 64px;
+}
+* { box-sizing: border-box; }
+html { font-family: Geist, ui-sans-serif, system-ui, sans-serif; background: var(--background); color: var(--foreground); }
+body { margin: 0; min-width: 320px; min-height: 100vh; font-size: 14px; line-height: 1.5; }
+button, input, textarea, select { font: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
+::selection { background: var(--accent); color: var(--foreground); }
+h1,h2,h3,p { margin: 0; }
+h1 { font-size: 32px; line-height: 1.18; font-weight: 600; letter-spacing: -.045em; }
+h2 { font-size: 20px; line-height: 1.3; font-weight: 600; letter-spacing: -.025em; }
+h3 { font-size: 16px; font-weight: 600; letter-spacing: -.015em; }
+.numeric { font-variant-numeric: tabular-nums; }
+.muted { color: var(--secondary-foreground); }
+

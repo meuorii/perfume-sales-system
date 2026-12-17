@@ -1,0 +1,266 @@
+# ============================================================
+# HSI V1 — Repository Ignore Rules
+# React + Vite + TypeScript
+# Rust + Axum + SQLx + Supabase PostgreSQL
+# ============================================================
+
+
+# ============================================================
+# 01. Environment variables and credentials
+# ============================================================
+
+.env
+.env.*
+!.env.example
+!.env.*.example
+!.env.sample
+!.env.template
+
+.envrc.local
+.direnv/
+
+# Private credentials and certificates
+secrets/
+credentials/
+*.key
+*.pem
+*.p12
+*.pfx
+*.jks
+*.keystore
+
+# Local authentication configuration
+.pgpass
+.netrc
+
+
+# ============================================================
+# 02. Node.js dependencies
+# ============================================================
+
+node_modules/
+.npm/
+.pnpm-store/
+.yarn/cache/
+.yarn/unplugged/
+.yarn/install-state.gz
+.pnp.*
+
+
+# ============================================================
+# 03. Frontend build artifacts
+# ============================================================
+
+dist/
+dist-ssr/
+build/
+out/
+
+.vite/
+.vite-temp/
+.cache/
+.turbo/
+.parcel-cache/
+
+*.tsbuildinfo
+.eslintcache
+.stylelintcache
+
+
+# ============================================================
+# 04. Rust and Cargo generated files
+# ============================================================
+
+/target/
+/backend/target/
+
+**/*.rs.bk
+*.pdb
+*.dSYM/
+
+.cargo/credentials
+.cargo/credentials.toml
+
+# Local Cargo configuration
+.cargo/config.local.toml
+
+
+# ============================================================
+# 05. Supabase local development
+# ============================================================
+
+supabase/.temp/
+supabase/.branches/
+supabase/.cache/
+
+# Local PostgreSQL data
+.pgdata/
+postgres-data/
+postgresql-data/
+
+# Private database backups and dumps
+/backups/
+/database/backups/
+/backend/backups/
+
+*.dump
+*.backup
+*.sql.gz
+
+
+# ============================================================
+# 06. Generated business files
+# ============================================================
+
+# Runtime-generated receipts and financial exports
+/generated/
+/receipts/generated/
+/exports/
+/backend/generated/
+/backend/exports/
+/backend/storage/
+/backend/receipts/generated/
+
+# Temporary runtime storage
+/runtime/
+/backend/runtime/
+
+
+# ============================================================
+# 07. Testing and coverage
+# ============================================================
+
+coverage/
+.nyc_output/
+test-results/
+playwright-report/
+playwright/.cache/
+blob-report/
+
+*.lcov
+*.profraw
+*.profdata
+
+
+# ============================================================
+# 08. Logs and diagnostic files
+# ============================================================
+
+logs/
+*.log
+
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+*.pid
+*.pid.lock
+*.seed
+
+
+# ============================================================
+# 09. Temporary files
+# ============================================================
+
+tmp/
+temp/
+.tmp/
+.temp/
+
+*.tmp
+*.temp
+*.swp
+*.swo
+*.bak
+*~
+
+
+# ============================================================
+# 10. Deployment metadata
+# ============================================================
+
+.vercel/
+.netlify/
+.wrangler/
+
+# Local deployment overrides
+docker-compose.override.yml
+compose.override.yaml
+
+
+# ============================================================
+# 11. AI agent local files and installed skills
+# ============================================================
+
+# Installed project skills — reproducible dependencies
+/.agents/skills/
+/.claude/skills/
+/.codex/skills/
+
+# Local agent sessions and settings
+/.codex/sessions/
+/.codex/cache/
+/.claude/settings.local.json
+/.claude/cache/
+/.claude/projects/
+/.claude/history.jsonl
+
+# Local design tooling caches
+.impeccable-cache/
+
+
+# ============================================================
+# 12. IDE and editor files
+# ============================================================
+
+.idea/
+*.iml
+
+.vscode/*.local.json
+*.code-workspace
+
+.history/
+
+
+# ============================================================
+# 13. Operating system files
+# ============================================================
+
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+.Spotlight-V100
+.Trashes
+
+
+# ============================================================
+# 14. Important files to keep version-controlled
+# ============================================================
+
+# Preserve dependency lockfiles
+!package-lock.json
+!pnpm-lock.yaml
+!yarn.lock
+!Cargo.lock
+!skills-lock.json
+
+# Preserve project instructions and documentation
+!AGENTS.md
+!README.md
+!docs/DESIGN_SYSTEM.md
+!docs/IMPLEMENTATION.md
+
+# Preserve environment configuration templates
+!.env.example
+!.env.*.example
+!.env.sample
+!.env.template

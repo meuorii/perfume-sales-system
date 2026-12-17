@@ -1,0 +1,94 @@
+# HSI implementation tracker
+
+## Roadmap
+| Phase | Scope | Status |
+| --- | --- | --- |
+| 1 | Frontend Foundation & Global Design System | Implemented |
+| 2 | Backend Foundation & Authentication | Not started |
+| 3 | Inventory, Sales & Receipts | Not started |
+| 4 | Dashboard, Expenses, Reports & Settings | Not started |
+| 5 | Integration, Quality & Security Review | Not started |
+
+## Phase 1
+
+The frontend is in `frontend/`. React, Vite and TypeScript form the application foundation. Tailwind 4 maps semantic tokens, Base UI provides accessible overlays and selects, and Geist is bundled locally. Phosphor, Motion, Recharts, Sonner, React Router and TanStack Table complete the approved stack. TanStack Table v8 was selected for its stable API. React Hook Form, Zod and TanStack Query remain deferred until needed.
+
+The default route leads to the sign-in presentation. Form validation runs locally and valid submission reports that authentication awaits Phase 2. No credentials are sent or stored. The development-only `/__preview` route contains isolated fixtures and a route-aware shell. Production builds exclude the preview. The route flag has no security role.
+
+### Components
+| ID | Component | Status |
+| --- | --- | --- |
+| AUTH01.1 | Precision authentication | Implemented |
+| C01.1 | Precision sidebar | Implemented |
+| C02.1 | Layered precision button | Implemented |
+| C03.1 | Recessed precision input | Implemented |
+| C04.1 | Floating precision select | Implemented |
+| C05.1 | Signature statistics card | Implemented |
+| C05.2 | Product showcase card | Implemented |
+| C06.1 | Precision utility table | Implemented |
+| C07.1 | Floating layered dialog | Implemented |
+| C08.1 | Contextual floating toast | Implemented |
+| C09.1 | Signature analytics | Implemented |
+
+Implemented means source and behavior are present. Desktop sign-in and the top of the preview were visually inspected in dark mode, and the preview was inspected in light mode. Full keyboard, mobile, tablet, reduced-motion and component-state visual audits remain unverified.
+
+### Motion
+| ID | Pattern | Primitive | Presentation | Business integration |
+| --- | --- | --- | --- | --- |
+| H01 | Magnetic Lift | Implemented | Interactive product card | None |
+| H02 | Cursor Spotlight | Implemented | Optional statistics card | None |
+| H04 | Action Reveal | Implemented | Product action icon | None |
+| H06 | Icon Translation | Implemented | Action icons and navigation | None |
+| E01 | Masked Text Reveal | Implemented | Sign-in headings | None |
+| E02 | Blur-to-Focus | Implemented | Sign-in heading | None |
+| E03 | Staggered Spring | Implemented | Preview card group | None |
+| E06 | Viewport Reveal | Implemented | Preview table section | None |
+| A01 | Shared Layout Indicator | Implemented | Sidebar and segmented controls | None |
+| A02 | Rolling Number Ticker | Implemented | Statistics, stock and preview numbers | None |
+| A03 | Fluid Content Expansion | Implemented | Table details and preview expansion | None |
+| A04 | Morphing Action Button | Implemented | Controlled button states and sign-in | None |
+| A05 | Skeleton-to-Content | Implemented | Statistics card content | None |
+| A06 | Theme Morph | Implemented | Appearance control | None |
+| P01 | Quantity & Total Transition | Implemented | Quantity and numeric primitives in preview | Phase 3 |
+| P02 | Progress Fill | Implemented | Controlled progress in preview | Phase 4 |
+| P03 | Receipt Reveal | Implemented | Document reveal primitive in preview | Phase 3 |
+| P04 | Success Checkmark Draw | Implemented | Check drawing primitive in preview | Phase 3 |
+| P05 | Stock Number Transition | Implemented | Product stock and preview numeric primitive | Phase 3 |
+| P06 | Chart Path Drawing | Implemented | Recharts entrance with preview data | Phase 4 |
+
+All rows refer to reusable presentation. Business integrations remain deferred to the phases listed. Preview examples are local and do not trigger business operations.
+
+### References
+The workspace initially contained skills-lock.json, .agents and Git metadata. No original logo, product images or local component references were present. Published registry sources were retrieved into `references/components/`.
+
+- Hirael Login 03, MIT, Mohammad Shehadeh. Source from https://hirael.com/r/login-03.json. Split composition and floating path geometry were adapted with HSI colors, typography and fields.
+- Xevrion Collapsible Sidebar, MIT. Source from https://lab.xevrion.dev/r/collapsible-sidebar.json. Width and indicator spring timings, delayed labels and tooltips informed the route-aware adaptation.
+- Text-only hsi. and neutral image placeholders are used pending original assets.
+
+### Design skills
+The installed local `impeccable`, `ui-ux-pro-max`, `no-ai-design-slop` and `emil-design-eng` instructions were read and applied. The Impeccable context launcher could not create its external cache, so local guidance and the approved specification were used directly. No backend skills were used.
+
+### Verification
+- TypeScript: `npm run typecheck` passed.
+- ESLint: `npm run lint` passed with advisory Fast Refresh and TanStack compiler compatibility warnings.
+- Production: `npm run build` passed with a chunk-size warning.
+- Brief interactive inspection covered desktop sign-in and the preview in dark and light appearances. No automated browser test suite or frame-rate measurement was run.
+- Review narrow widths, keyboard focus and restoration, select and dialog behavior, reduced motion, and remaining preview states manually before release.
+
+### Phase 2 prerequisites
+Review the frontend and supply the original logo and product images when available. Phase 2 requires an approved Rust API contract, secure session and CSRF design, owner provisioning, and authorized Supabase PostgreSQL configuration. No credentials are needed for Phase 1.
+
+## Preserved future scope
+
+### Phase 2
+Rust, Axum, Tokio and SQLx foundation, REST API, Supabase PostgreSQL, migrations and constraints, single-owner provisioning, Argon2id, server-side sessions, CSRF protection, CORS and secure cookies, protected frontend routes and real authentication integration.
+
+### Phase 3
+Product management and archiving, restocking and adjustments, stock movement history, weighted-average landed costing and supplier shipping allocation, reservations and prevention of negative stock, multi-product sales, discounts and delivery charges, cash/GCash/manual bank-transfer recording, pending/completed/cancelled/voided handling, atomic mutations, idempotency and duplicate prevention, historical price and cost snapshots, unique acknowledgment references, backend PDF acknowledgments, previews, downloads and reprinting. Avoid unsupported BIR invoice compliance claims.
+
+### Phase 4
+Authoritative revenue, gross and net profit, cost of goods sold, operating expenses, inventory valuation, capital recovery, best-selling products, financial reports and date filtering. Owner account, business information and receipt settings. Avoid double counting inventory costs and operating expenses.
+
+### Phase 5
+Integration, security, accessibility, responsive, financial accuracy and data integrity reviews, animation audit, development fixture isolation and deployment preparation.
+
