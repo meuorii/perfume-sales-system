@@ -20,5 +20,6 @@ HSI is a private single-owner business workspace. Use the hsi. wordmark where ap
 
 ## Working practices
 - Preserve skills-lock.json and original references. Keep secrets, dependencies and build output out of Git.
+- Keep installed skills reproducible from their pinned sources. Preserve custom skill sources and shared editor settings. Review tracked ignored files before proposing targeted index cleanup, and never untrack them automatically.
 - Run frontend typecheck, lint and build when changing the frontend. Update docs/IMPLEMENTATION.md with truthful verification results and deferred work.
 

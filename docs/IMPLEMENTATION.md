@@ -1,5 +1,13 @@
 # HSI implementation tracker
 
+## Repository hygiene
+
+Phase 1.1 refined the root `.gitignore` for frontend output, private configuration, Cargo artifacts, Supabase local metadata, database backups, runtime exports, diagnostics, deployment tools and local editor/agent state. Source, migrations, SQLx metadata, configuration templates, lockfiles, references and shared editor settings remain trackable.
+
+The repository already tracked 229 installed skill files. Their Git blob hashes match the source trees at the commits pinned in `skills-lock.json`. The ignore rules now target those named installations, leaving other custom skills trackable. Existing tracked files were preserved. Review any intentional local additions within an ignored installation before using `git add -f`.
+
+No index cleanup, file deletion, commit or push was performed. Future implementation phases remain unchanged.
+
 ## Roadmap
 | Phase | Scope | Status |
 | --- | --- | --- |

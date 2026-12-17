@@ -17,6 +17,7 @@
 !.env.template
 
 .envrc.local
+.envrc
 .direnv/
 
 # Private credentials and certificates
@@ -32,6 +33,12 @@ credentials/
 # Local authentication configuration
 .pgpass
 .netrc
+.npmrc
+!.npmrc.example
+.ssh/
+id_rsa
+id_ed25519
+id_ecdsa
 
 
 # ============================================================
@@ -51,14 +58,18 @@ node_modules/
 # 03. Frontend build artifacts
 # ============================================================
 
-dist/
-dist-ssr/
-build/
-out/
+/dist/
+/dist-ssr/
+/build/
+/out/
+/frontend/dist/
+/frontend/dist-ssr/
+/frontend/build/
+/frontend/out/
 
 .vite/
 .vite-temp/
-.cache/
+/frontend/.cache/
 .turbo/
 .parcel-cache/
 
@@ -78,20 +89,20 @@ out/
 *.pdb
 *.dSYM/
 
-.cargo/credentials
-.cargo/credentials.toml
+**/.cargo/credentials
+**/.cargo/credentials.toml
 
 # Local Cargo configuration
-.cargo/config.local.toml
+**/.cargo/config.local.toml
 
 
 # ============================================================
 # 05. Supabase local development
 # ============================================================
 
-supabase/.temp/
-supabase/.branches/
-supabase/.cache/
+**/supabase/.temp/
+**/supabase/.branches/
+**/supabase/.cache/
 
 # Local PostgreSQL data
 .pgdata/
@@ -106,6 +117,8 @@ postgresql-data/
 *.dump
 *.backup
 *.sql.gz
+*.sql.zst
+*.sql.bak
 
 
 # ============================================================
@@ -124,6 +137,8 @@ postgresql-data/
 # Temporary runtime storage
 /runtime/
 /backend/runtime/
+/runtime/receipts/
+/runtime/exports/
 
 
 # ============================================================
@@ -140,6 +155,8 @@ blob-report/
 *.lcov
 *.profraw
 *.profdata
+.nyc_output/
+/frontend/.vitest/
 
 
 # ============================================================
@@ -158,6 +175,10 @@ lerna-debug.log*
 *.pid
 *.pid.lock
 *.seed
+*.cpuprofile
+*.heapprofile
+*.heapsnapshot
+*.trace
 
 
 # ============================================================
@@ -184,6 +205,7 @@ temp/
 .vercel/
 .netlify/
 .wrangler/
+.supabase/
 
 # Local deployment overrides
 docker-compose.override.yml
@@ -194,14 +216,43 @@ compose.override.yaml
 # 11. AI agent local files and installed skills
 # ============================================================
 
-# Installed project skills — reproducible dependencies
-/.agents/skills/
-/.claude/skills/
-/.codex/skills/
+# Installed skills matching the pinned sources in skills-lock.json.
+# New custom skills remain trackable. Force-add new files inside these
+# installed directories when intentionally maintaining a local customization.
+/.agents/skills/emil-design-eng/
+/.agents/skills/impeccable/
+/.agents/skills/no-ai-design-slop/
+/.agents/skills/rust-database/
+/.agents/skills/rust-web/
+/.agents/skills/rust-web-security/
+/.agents/skills/supabase-postgres-best-practices/
+/.agents/skills/ui-ux-pro-max/
+/.claude/skills/emil-design-eng/
+/.claude/skills/impeccable/
+/.claude/skills/no-ai-design-slop/
+/.claude/skills/rust-database/
+/.claude/skills/rust-web/
+/.claude/skills/rust-web-security/
+/.claude/skills/supabase-postgres-best-practices/
+/.claude/skills/ui-ux-pro-max/
+/.codex/skills/emil-design-eng/
+/.codex/skills/impeccable/
+/.codex/skills/no-ai-design-slop/
+/.codex/skills/rust-database/
+/.codex/skills/rust-web/
+/.codex/skills/rust-web-security/
+/.codex/skills/supabase-postgres-best-practices/
+/.codex/skills/ui-ux-pro-max/
 
 # Local agent sessions and settings
 /.codex/sessions/
 /.codex/cache/
+/.codex/auth.json
+/.codex/config.local.toml
+/.codex/logs/
+/.codex/tmp/
+/.codex/history.jsonl
+/.agents/cache/
 /.claude/settings.local.json
 /.claude/cache/
 /.claude/projects/
@@ -215,11 +266,15 @@ compose.override.yaml
 # 12. IDE and editor files
 # ============================================================
 
-.idea/
+/.idea/workspace.xml
+/.idea/tasks.xml
+/.idea/shelf/
+/.idea/httpRequests/
+/.idea/dataSources.local.xml
 *.iml
 
 .vscode/*.local.json
-*.code-workspace
+*.local.code-workspace
 
 .history/
 
