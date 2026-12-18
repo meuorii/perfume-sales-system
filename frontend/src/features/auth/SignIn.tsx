@@ -1,4 +1,10 @@
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
+import { useNavigate } from 'react-router';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import { useSignIn } from './queries';
+import { errorMessage } from './api';
 import { ArrowRight, EnvelopeSimple, LockKey } from '@phosphor-icons/react';
 import { Button, Field, PasswordField } from '../../components/ui/controls';
 import { HeadingReveal } from '../../components/motion/patterns';
@@ -21,18 +27,20 @@ function FloatingPaths() {
 export function Wordmark() {
   return <span className="wordmark" aria-label="HSI">hsi<span>.</span></span>;
 }
+const loginSchema = z.object({
+  email: z.string().trim().email('Enter a valid email address.').max(254),
+  password: z.string().min(1, 'Enter your password.').max(1024),
+});
 export function SignIn() {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const navigate = useNavigate();
+  const login = useSignIn();
+  const { register, handleSubmit, formState: { errors } } = useForm<z.infer<typeof loginSchema>>({
+    resolver: zodResolver(loginSchema), defaultValues: { email: '', password: '' },
+  });
   const [visible, setVisible] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
-  const [notice, setNotice] = useState(false);
-  const emailError = submitted && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ? 'Enter a valid email address.' : undefined;
-  const passwordError = submitted && !password ? 'Enter your password.' : undefined;
-  function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault(); setSubmitted(true);
-    setNotice(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) && Boolean(password));
-  }
+  const submit = handleSubmit(data => {
+    login.mutate(data, { onSuccess: () => { login.reset(); navigate('/dashboard', { replace: true }); } });
+  });
   return <main className="auth-layout">
     <aside className="auth-visual">
       <FloatingPaths />
@@ -52,12 +60,12 @@ export function SignIn() {
         </div>
         <form className="auth-form" onSubmit={submit} noValidate>
           <Field label="Email address" type="email" autoComplete="username" placeholder="you@example.com" prefix={<EnvelopeSimple size={20} aria-hidden />}
-            value={email} onChange={e => { setEmail(e.target.value); setNotice(false); }} error={emailError} required />
+            {...register('email')} error={errors.email?.message} disabled={login.isPending} required />
           <PasswordField label="Password" autoComplete="current-password" placeholder="Enter your password" prefix={<LockKey size={20} aria-hidden />}
-            value={password} onChange={e => { setPassword(e.target.value); setNotice(false); }} error={passwordError}
+            {...register('password')} error={errors.password?.message} disabled={login.isPending}
             visible={visible} onToggle={() => setVisible(v => !v)} required />
-          <Button type="submit" size="large" state="idle" className="sign-in-button">Sign in <ArrowRight className="directional" size={19} aria-hidden /></Button>
-          {notice && <p className="auth-notice" role="status">Sign-in will be available when authentication is connected in Phase 2.</p>}
+          <Button type="submit" size="large" state={login.isPending ? 'loading' : 'idle'} className="sign-in-button">Sign in <ArrowRight className="directional" size={19} aria-hidden /></Button>
+          {login.isError && <p className="auth-notice" role="alert">{errorMessage(login.error)}</p>}
         </form>
       </div>
       <div className="auth-foot">HSI <span aria-hidden>·</span> Private workspace</div>

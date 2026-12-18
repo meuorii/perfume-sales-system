@@ -25,10 +25,11 @@ function SidebarLinks({ collapsed, onNavigate }: { collapsed: boolean; onNavigat
   const location = useLocation();
   const reduced = useReducedMotion();
   const groupId = useId();
-  const active = location.pathname.split('/')[3] || 'dashboard';
+  const preview = location.pathname.startsWith('/__preview');
+  const active = (preview ? location.pathname.split('/')[3] : location.pathname.split('/')[1]) || 'dashboard';
   return <LayoutGroup id={groupId}><nav className={'sidebar-links' + (collapsed ? ' collapsed' : '')} aria-label="Main navigation">
     {navigation.map(({ id, label, icon: Icon }) => {
-      const link = <Link to={'/__preview/shell/' + id} className={'nav-link' + (active === id ? ' active' : '')}
+      const link = <Link to={(preview ? '/__preview/shell/' : '/') + id} className={'nav-link' + (active === id ? ' active' : '')}
         aria-label={label} aria-current={active === id ? 'page' : undefined} onClick={onNavigate}>
         {active === id && <motion.span className="nav-indicator" layoutId="active-nav" aria-hidden
           transition={reduced ? { duration: 0 } : indicatorSpring} />}
@@ -38,23 +39,25 @@ function SidebarLinks({ collapsed, onNavigate }: { collapsed: boolean; onNavigat
     })}
   </nav></LayoutGroup>;
 }
-function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
+function Sidebar({ collapsed, onToggle, onSignOut, signingOut }: { collapsed: boolean; onToggle: () => void; onSignOut?: () => void; signingOut?: boolean }) {
   const reduced = useReducedMotion();
   return <motion.aside className={'sidebar' + (collapsed ? ' collapsed' : '')} initial={false}
     animate={{ width: collapsed ? 64 : 240 }} transition={reduced ? { duration: 0 } : structuralSpring}>
     <div className="sidebar-brand"><Wordmark /></div>
     <SidebarLinks collapsed={collapsed} />
     <div className="sidebar-bottom">
-      <Tip label="Return to sign in"><Link className="nav-link" to="/login" aria-label="Return to sign in">
+      {onSignOut ? <Tip label="Sign out"><button className="nav-link" onClick={onSignOut} disabled={signingOut} aria-label="Sign out">
+        <SignOut size={20} aria-hidden /><span className="nav-label">Sign out</span>
+      </button></Tip> : <Tip label="Return to sign in"><Link className="nav-link" to="/login" aria-label="Return to sign in">
         <SignOut size={20} aria-hidden /><span className="nav-label">Return to sign in</span>
-      </Link></Tip>
+      </Link></Tip>}
       <button className="sidebar-toggle" onClick={onToggle} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-expanded={!collapsed}>
         <SidebarSimple size={21} aria-hidden /><span className="nav-label">Collapse sidebar</span>
       </button>
     </div>
   </motion.aside>;
 }
-export function AppShell({ title, children }: { title: string; children: ReactNode }) {
+export function AppShell({ title, children, onSignOut, signingOut }: { title: string; children: ReactNode; onSignOut?: () => void; signingOut?: boolean }) {
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const [drawer, setDrawer] = useState(false);
   const [tablet, setTablet] = useState(() => matchMedia('(min-width: 769px) and (max-width: 1023px)').matches);
@@ -70,7 +73,7 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
   }
   return <Dialog.Root open={drawer} onOpenChange={setDrawer}>
     <div className="app-shell">
-      <Sidebar collapsed={tablet || collapsed} onToggle={toggle} />
+      <Sidebar collapsed={tablet || collapsed} onToggle={toggle} onSignOut={onSignOut} signingOut={signingOut} />
       <div className="shell-main">
         <header className="page-header">
           <Dialog.Trigger render={<Button variant="ghost" size="icon" className="mobile-menu" aria-label="Open navigation" />}><List size={22} /></Dialog.Trigger>
@@ -85,7 +88,8 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
       </div>
       <Dialog.Description className="sr-only">Workspace navigation</Dialog.Description>
       <SidebarLinks collapsed={false} onNavigate={() => setDrawer(false)} />
-      <Link className="nav-link" to="/login" onClick={() => setDrawer(false)}><SignOut size={20} />Return to sign in</Link>
+      {onSignOut ? <button className="nav-link" disabled={signingOut} onClick={() => { setDrawer(false); onSignOut(); }}><SignOut size={20} />Sign out</button>
+        : <Link className="nav-link" to="/login" onClick={() => setDrawer(false)}><SignOut size={20} />Return to sign in</Link>}
     </Dialog.Popup></Dialog.Portal>
   </Dialog.Root>;
 }

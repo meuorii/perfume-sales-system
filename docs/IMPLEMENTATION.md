@@ -12,7 +12,7 @@ No index cleanup, file deletion, commit or push was performed. Future implementa
 | Phase | Scope | Status |
 | --- | --- | --- |
 | 1 | Frontend Foundation & Global Design System | Implemented |
-| 2 | Backend Foundation & Authentication | Not started |
+| 2 | Backend Foundation & Authentication | Source implemented, setup pending |
 | 3 | Inventory, Sales & Receipts | Not started |
 | 4 | Dashboard, Expenses, Reports & Settings | Not started |
 | 5 | Integration, Quality & Security Review | Not started |
@@ -85,6 +85,45 @@ The installed local `impeccable`, `ui-ux-pro-max`, `no-ai-design-slop` and `emil
 
 ### Phase 2 prerequisites
 Review the frontend and supply the original logo and product images when available. Phase 2 requires an approved Rust API contract, secure session and CSRF design, owner provisioning, and authorized Supabase PostgreSQL configuration. No credentials are needed for Phase 1.
+
+## Phase 2
+
+### Implemented
+
+- Rust modular Axum/Tokio API with SQLx PostgreSQL pooling, validated environment configuration, verified hosted TLS and sanitized errors and tracing.
+- Versioned migration `20261217000100_initial_auth.sql` creates the private hsi schema's owner and session tables. The database enforces a single owner. Administrative migration, interactive provisioning and bounded session cleanup are explicit commands.
+- Separate runtime and administrative credentials, with restricted grants in `backend/ops/runtime-role.sql`. Runtime cannot insert owners. Private schema privileges provide isolation; RLS is not enabled.
+- Argon2id uses 19 MiB, two iterations and parallelism one. Opaque 256-bit tokens are stored as SHA-256 digests. HttpOnly SameSite=Lax cookies, expiration, revocation, session-bound HMAC CSRF tokens and exact Origin checks protect mutations.
+- A bounded in-memory limiter tracks account, socket IP and global attempts. Password work is bounded. Restart resets limits, and multiple instances would require a shared strategy. Reverse-proxy addresses are not trusted automatically.
+- TanStack Query manages server-backed session state. React Hook Form and Zod validate the existing sign-in form. Protected routes reuse the sidebar and show a minimal workspace. Sign-out revokes the session. The development preview remains isolated. No CSS or motion definitions changed.
+- API and setup instructions are in `docs/API.md` and `docs/DATABASE_SETUP.md`. README and AGENTS.md include the backend contract.
+
+### Verification
+
+- Rust was initially unavailable on PATH. An isolated Rust toolchain was installed for verification without changing the global PATH. Rust 1.100.1 was used with the included lockfile and a declared minimum of 1.88.
+- The installed rust-web, rust-database, rust-web-security and supabase-postgres-best-practices skills and relevant bundled security guidance were read and used.
+- Added SQLx, Axum, Tokio, Argon2 and supporting Rust security/configuration crates, plus TanStack Query, React Hook Form, Zod and its form resolver.
+- `cargo check`, `cargo fmt --check`, and `cargo clippy --all-targets --locked -- -D warnings` passed. `cargo test --locked` passed nine database-independent tests. One PostgreSQL lifecycle test was ignored.
+- `npm run typecheck` and `npm run lint` passed. Lint reported seven existing advisory warnings in Phase 1 components.
+- No browser automation, frontend build, development server, live database connection, migration or provisioning was run.
+
+### Setup and deferred verification
+
+- Database connectivity, migrations and owner provisioning remain unexecuted. No Supabase credentials were supplied or used.
+- The ignored PostgreSQL test requires an explicitly designated fresh local `hsi_test_*` database. End-to-end sign-in and visual behavior remain unverified until the owner configures and runs the application.
+- Follow the database setup guide to configure verified TLS, bootstrap the restricted role, review and apply migrations and grants, and provision the owner. Phase 3 requires that setup and authentication verification before business operations are connected.
+
+## Phase 2.1 — Guided database setup
+
+The `setup_database` Rust command guides Session pooler configuration, verifies TLS and target identity, checks the restricted role, and runs the existing SQLx migration and owner provisioning routines. It applies the existing runtime grants and verifies the restricted connection and schema.
+
+The command preserves working credentials and existing owners. Password changes require explicit confirmation for an existing role. Generated credentials are staged in an ignored recovery file. Administrative and runtime settings remain separate, and Git tracking is checked before secret writes.
+
+The utility derives PostgreSQL SCRAM-SHA-256 verifiers locally and establishes transaction-local logging protections before sending a verifier. It refuses transaction sampling and stops if logging protections cannot be established. External provider logging remains an administrative consideration.
+
+No live Supabase connection, migration, password change, grant or owner provisioning was performed during implementation. Setup against the owner's project and end-to-end authentication remain unverified. See [Database setup](DATABASE_SETUP.md) for the guided workflow.
+
+Local Rust formatting, all-target compilation and Clippy with warnings denied passed. Twelve database-independent tests passed, including SCRAM derivation, private-value validation and pooler URL validation. The PostgreSQL lifecycle test remains ignored until a disposable local database is explicitly configured. Live setup and Supavisor compatibility remain unverified.
 
 ## Preserved future scope
 

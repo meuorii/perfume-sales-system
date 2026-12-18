@@ -1,10 +1,25 @@
 # HSI
 
-Private single-owner workspace for HSI Motivational Perfumes. Phase 1 provides the frontend foundation and Global Components V2.1.
+Private single-owner workspace for HSI Motivational Perfumes. Phase 1 provides the frontend foundation and Global Components V2.1. Phase 2 adds the Rust API and owner authentication.
 
 ## Local setup
 
-Install Node.js 22.22+ and npm. From PowerShell at the project root
+Install Node.js 22.22+, npm and Rust 1.88+ with Cargo. On Windows, install the Visual Studio C++ build tools for the MSVC Rust toolchain. From PowerShell at the project root
+
+~~~powershell
+Set-Location backend
+cargo run --locked --bin setup_database
+~~~
+
+Follow the hidden prompts for the Supabase Session pooler connection and database password. Review the target and create the owner account when prompted. The utility configures the private environment files, migrations and restricted grants. See [Database setup](docs/DATABASE_SETUP.md) for recovery and security details. PostgreSQL CLI tools are unnecessary.
+
+Start the backend in its own terminal from `backend`
+
+~~~powershell
+cargo run --locked --bin hsi-backend
+~~~
+
+Start the frontend in another terminal from the project root
 
 ~~~powershell
 Set-Location frontend
@@ -12,7 +27,7 @@ npm ci
 npm run dev
 ~~~
 
-Open the URL printed by Vite. The default route opens the sign-in presentation. Authentication is unavailable until Phase 2.
+Open http://localhost:5173 and sign in with the provisioned owner account. The Vite proxy forwards API requests to Rust.
 
 The development component workspace is at `/__preview`. Its shell navigation and fixtures are for development only. The production build excludes the preview route and fixtures.
 
@@ -21,10 +36,16 @@ The development component workspace is at `/__preview`. Its shell navigation and
 ~~~powershell
 npm run typecheck
 npm run lint
-npm run build
 ~~~
 
-Run these commands from `frontend`. Use `npm run preview` to serve the production build locally.
+Run these commands from `frontend`. From `backend`, run
+
+~~~powershell
+cargo fmt --check
+cargo check --locked
+cargo clippy --all-targets --locked -- -D warnings
+cargo test --locked
+~~~
 
 Appearance defaults to Dark. Dark, Light and System preferences and the desktop sidebar collapse setting are stored locally. No credentials or business records are stored in the browser.
 
@@ -36,6 +57,8 @@ Appearance defaults to Dark. Dark, Light and System preferences and the desktop 
 - [Design system](docs/DESIGN_SYSTEM.md)
 - [Implementation tracker](docs/IMPLEMENTATION.md)
 - [Project instructions](AGENTS.md)
+- [API contract](docs/API.md)
+- [Database setup](docs/DATABASE_SETUP.md)
 
-No backend, database connection or real authentication is configured in this phase.
+Run the guided setup against the authorized Supabase project before signing in. Inventory, sales, receipts, reporting and settings remain future phases.
 

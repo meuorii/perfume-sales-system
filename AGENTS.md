@@ -5,8 +5,8 @@ HSI is a private single-owner business workspace. Use the hsi. wordmark where ap
 
 ## Stack and boundaries
 - Frontend uses React, Vite, TypeScript, Tailwind CSS, Base UI, Geist, Phosphor Icons, Motion for React, React Router, Recharts, Sonner and TanStack Table.
-- Use React Hook Form and Zod when useful for real forms. Introduce TanStack Query when integrating the real API.
-- The planned backend uses Rust, Axum, Tokio, SQLx and Supabase PostgreSQL. The Rust REST API owns authentication and business rules. Use secure single-owner server-side sessions, Argon2id and exact decimal monetary arithmetic.
+- Use React Hook Form and Zod for suitable forms and TanStack Query for server state.
+- The backend uses Rust, Axum, Tokio and SQLx with Supabase PostgreSQL. The Rust REST API owns authentication and business rules. Use secure single-owner server-side sessions, Argon2id and exact decimal monetary arithmetic.
 - Supabase is the managed PostgreSQL database. Do not introduce Supabase Auth, Storage, Realtime or Edge Functions without explicit approval.
 - Implement only the approved phase. Inspect existing source first and preserve completed phases. Keep development fixtures isolated. Never create fake production records or authentication.
 - Do not add multi-user management, public registration, e-commerce, AI, payment gateways or logo/product uploads.
@@ -21,5 +21,13 @@ HSI is a private single-owner business workspace. Use the hsi. wordmark where ap
 ## Working practices
 - Preserve skills-lock.json and original references. Keep secrets, dependencies and build output out of Git.
 - Keep installed skills reproducible from their pinned sources. Preserve custom skill sources and shared editor settings. Review tracked ignored files before proposing targeted index cleanup, and never untrack them automatically.
-- Run frontend typecheck, lint and build when changing the frontend. Update docs/IMPLEMENTATION.md with truthful verification results and deferred work.
+- Run frontend typecheck and lint when changing the frontend. Run builds when the task permits. Update docs/IMPLEMENTATION.md with truthful verification results and deferred work.
+
+## Backend security
+- Use the private hsi schema, parameterized SQLx queries, a restricted runtime role and separate migration credentials. Require verified TLS for hosted PostgreSQL.
+- Enforce the single-owner constraint. Use Argon2id and opaque database-backed sessions with HttpOnly cookies and session-bound CSRF protection.
+- Keep browser API requests same-origin. Future business operations must use the authenticated Rust API.
+- Run migrations explicitly. Live database mutations and cloud integration tests require owner authorization. Use only explicitly designated disposable databases for database tests.
+- Use the guided `setup_database` command for authorized Supabase setup. Preserve working credentials and existing owners. Require explicit confirmation before rotating a runtime password.
+- Keep administrative credentials in .env.migration and runtime credentials in .env. Verify Git ignore and tracking status before writing secrets. Never log passwords or SCRAM verifiers.
 
