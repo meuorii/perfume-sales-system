@@ -14,7 +14,7 @@ import { useTheme, type Preference } from '../app/theme';
 import { chartData, columns, products, rows, exampleUnitAmount } from './fixtures/examples';
 
 const variants: ButtonVariant[] = ['primary', 'secondary', 'outline', 'ghost', 'destructive'];
-const statuses: Status[] = ['Paid', 'Pending', 'Cancelled', 'Voided', 'Available', 'Low stock', 'Out of stock', 'Archived'];
+const statuses: Status[] = ['Paid', 'Pending', 'Cancelled', 'Voided', 'Available', 'Out of stock', 'Archived'];
 const kinds: ToastKind[] = ['success', 'error', 'warning', 'info', 'loading'];
 const appearances = [{ value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }, { value: 'system', label: 'System' }];
 const navTitles: Record<string, string> = { dashboard: 'Dashboard', inventory: 'Products & Inventory', sales: 'Sales', expenses: 'Expenses', reports: 'Reports', settings: 'Settings' };
@@ -96,7 +96,7 @@ function Workspace() {
       <div className="preview-panel">
         <Segmented label="Product state" value={productState} onChange={setProductState}
           options={['out', 'archived', 'loading', 'long name'].map(v => ({ value: v, label: v }))} />
-        <ProductCard {...products[0]} name={productState === 'long name' ? 'Example fragrance with a longer product name for layout review' : products[0].name}
+        <ProductCard {...products[0]} variant="editorial" onManage={() => notify('info', 'Preview action', 'No product changes were made.')} name={productState === 'long name' ? 'Example fragrance with a longer product name for layout review' : products[0].name}
           status={productState === 'out' ? 'Out of stock' : 'Available'} stock={productState === 'out' ? 0 : 24}
           archived={productState === 'archived'} loading={productState === 'loading'} />
       </div>

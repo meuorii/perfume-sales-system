@@ -112,7 +112,6 @@ async fn inventory_and_sale_lifecycle() {
                 name: "Test perfume".into(),
                 volume_ml: 50,
                 selling_price: "100".into(),
-                low_threshold: 2,
             },
             initial_stock: 10,
             unit_cost: Some("20".into()),
@@ -122,6 +121,19 @@ async fn inventory_and_sale_lifecycle() {
     .map_err(|_| ())
     .expect("product creation failed");
     let id = product.id;
+    let summary = inventory::summary(owner(), State(state.clone()))
+        .await
+        .map_err(|_| ())
+        .expect("summary failed")
+        .0;
+    assert_eq!(
+        (
+            summary.active_products,
+            summary.available_stock,
+            summary.out_of_stock
+        ),
+        (1, 10, 0)
+    );
     let create = |key| sales::Create {
         key,
         draft: draft(id, 7),
@@ -146,11 +158,56 @@ async fn inventory_and_sale_lifecycle() {
     );
     let pending = a.or(b).map_err(|_| ()).expect("no reservation").0.sale;
     assert_eq!(products::find(&pool, id).await.unwrap().reserved, 7);
+    let summary = inventory::summary(owner(), State(state.clone()))
+        .await
+        .map_err(|_| ())
+        .expect("summary failed")
+        .0;
+    assert_eq!(
+        (
+            summary.active_products,
+            summary.available_stock,
+            summary.out_of_stock
+        ),
+        (1, 3, 0)
+    );
     let _ = sales::cancel(owner(), State(state.clone()), ApiPath(pending.id))
         .await
         .map_err(|_| ())
         .expect("cancel failed");
     assert_eq!(products::find(&pool, id).await.unwrap().reserved, 0);
+    let fully_reserved = sales::create(
+        owner(),
+        State(state.clone()),
+        ApiJson(sales::Create {
+            key: Uuid::new_v4(),
+            draft: draft(id, 10),
+            complete: false,
+        }),
+    )
+    .await
+    .map_err(|_| ())
+    .expect("reservation failed")
+    .0
+    .sale;
+    let summary = inventory::summary(owner(), State(state.clone()))
+        .await
+        .map_err(|_| ())
+        .expect("summary failed")
+        .0;
+    assert_eq!(
+        (
+            summary.active_products,
+            summary.available_stock,
+            summary.out_of_stock
+        ),
+        (1, 0, 1)
+    );
+    let _ = sales::cancel(owner(), State(state.clone()), ApiPath(fully_reserved.id))
+        .await
+        .map_err(|_| ())
+        .expect("cancel failed");
+
     let key = Uuid::new_v4();
     let create = || sales::Create {
         key,
@@ -229,6 +286,19 @@ async fn inventory_and_sale_lifecycle() {
         .await
         .map_err(|_| ())
         .expect("archive failed");
+    let summary = inventory::summary(owner(), State(state.clone()))
+        .await
+        .map_err(|_| ())
+        .expect("summary failed")
+        .0;
+    assert_eq!(
+        (
+            summary.active_products,
+            summary.available_stock,
+            summary.out_of_stock
+        ),
+        (0, 0, 0)
+    );
     let _ = products::restore(owner(), State(state), ApiPath(id))
         .await
         .map_err(|_| ())

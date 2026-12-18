@@ -239,14 +239,14 @@ pub async fn history(
 pub struct Summary {
     pub active_products: i64,
     pub available_stock: i64,
-    pub low_stock: i64,
+    pub out_of_stock: i64,
     pub inventory_value: Decimal,
 }
 pub async fn summary(
     _: Authenticated,
     State(s): State<AppState>,
 ) -> Result<Json<Summary>, ApiError> {
-    let row=sqlx::query_as("SELECT count(*) AS active_products, COALESCE(sum(stock-reserved),0)::bigint AS available_stock, count(*) FILTER (WHERE stock-reserved>0 AND stock-reserved<=low_threshold) AS low_stock, COALESCE(sum(stock*average_cost),0) AS inventory_value FROM hsi.products WHERE archived_at IS NULL")
+    let row=sqlx::query_as("SELECT count(*) AS active_products, COALESCE(sum(stock-reserved),0)::bigint AS available_stock, count(*) FILTER (WHERE stock-reserved=0) AS out_of_stock, COALESCE(sum(stock*average_cost),0) AS inventory_value FROM hsi.products WHERE archived_at IS NULL")
  .fetch_one(&s.0.pool).await.map_err(db)?;
     Ok(Json(row))
 }

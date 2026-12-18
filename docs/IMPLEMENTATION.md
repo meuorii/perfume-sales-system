@@ -132,7 +132,7 @@ Rust, Axum, Tokio and SQLx foundation, REST API, Supabase PostgreSQL, migrations
 
 ## Phase 3 — Products, inventory, sales and receipts
 
-Source includes product creation, editing, archive and restore, private image management, server-side catalog filters, stock receipts and adjustments, movement history and inventory summaries. Products with reservations cannot be archived. Available stock is on hand less reserved stock. Low stock means available stock is positive and at or below the threshold. A zero threshold therefore flags no positive stock as low.
+Source includes product creation, editing, archive and restore, private image management, server-side catalog filters, stock receipts and adjustments, movement history and inventory summaries. Products with reservations cannot be archived. Available stock is on hand less reserved stock. Active products with positive available stock are Available; those with zero available stock are Out of stock. Archived products display Archived. The summary counts active products, available units and active out-of-stock products.
 
 Costs use PostgreSQL NUMERIC and Rust Decimal. Incoming units use the weighted average of existing inventory value and incoming purchase value, rounded to eight decimal places using midpoint-away-from-zero. Payable values use two decimal places. Stock-out uses current average cost. A void restores units at the original sale cost and recalculates the weighted average against current stock.
 
@@ -144,9 +144,16 @@ Migrations and runtime grants are prepared for owner execution. Private Storage 
 
 Local verification passed Rust formatting, locked compilation, Clippy and database-independent tests, including PDF rendering, image validation, decimal calculations and unauthenticated route checks. Frontend typecheck, lint, unit tests and production build passed. ESLint reports advisory Fast Refresh and TanStack warnings, and Vite reports a large chunk. PostgreSQL lifecycle and concurrent reservation tests are opt-in and were not run. No live setup or database changes were performed.
 
+### Inventory status simplification
+
+Removed the low-stock threshold from product forms, API contracts and inventory calculations. The new migration removes the obsolete column. Live Supabase migration remains pending owner execution.
+
+Rust formatting, locked compilation, Clippy and tests passed (25 passed, two database tests ignored). Frontend typecheck, lint, unit tests and build passed. Existing lint warnings and the Vite large-chunk warning remain. The database-backed summary and lifecycle tests were not run.
+
+M04 adds an editorial C05.2 variant for the inventory card. Frontend typecheck, lint, unit tests and build passed. Lint retains eight existing warnings and Vite reports a large chunk. The browser preview timed out, leaving visual theme and responsive verification pending.
+
 ### Phase 4
 Authoritative revenue, gross and net profit, cost of goods sold, operating expenses, inventory valuation, capital recovery, best-selling products, financial reports and date filtering. Owner account, business information and receipt settings. Avoid double counting inventory costs and operating expenses.
 
 ### Phase 5
 Integration, security, accessibility, responsive, financial accuracy and data integrity reviews, animation audit, development fixture isolation and deployment preparation.
-

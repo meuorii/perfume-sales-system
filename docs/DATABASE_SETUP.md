@@ -89,3 +89,13 @@ Open http://localhost:5173 and sign in. The /api/v1/ready endpoint checks databa
 - Setup interruption — rerun with the recovery file intact. If the lock is stale, confirm no setup process is running before removing it.
 
 The optional PostgreSQL lifecycle test requires a fresh disposable local hsi_test_* database and an explicit TEST_DATABASE_URL. It is ignored by default. Never point it at Supabase.
+
+## Inventory status migration
+
+After reviewing the migration and taking an appropriate backup, run from the backend directory with the administrative environment configured.
+
+~~~powershell
+cargo run --locked --bin migrate -- --apply
+~~~
+
+The migration removes the obsolete low-stock column with RESTRICT. If external objects depend on it, review those dependencies before retrying. Previously applied migrations remain unchanged.

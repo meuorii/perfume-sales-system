@@ -14,8 +14,8 @@ export function EmptyState({ title, description, action, error = false }: { titl
     <h3>{title}</h3><p className="muted">{description}</p>{action}
   </div>;
 }
-export type Status = 'Paid' | 'Completed' | 'Pending' | 'Cancelled' | 'Voided' | 'Available' | 'Low stock' | 'Out of stock' | 'Archived';
-const statusTone: Record<Status, string> = { Paid: 'success', Completed: 'success', Pending: 'warning', Cancelled: 'neutral', Voided: 'danger', Available: 'success', 'Low stock': 'warning', 'Out of stock': 'danger', Archived: 'neutral' };
+export type Status = 'Paid' | 'Completed' | 'Pending' | 'Cancelled' | 'Voided' | 'Available' | 'Out of stock' | 'Archived';
+const statusTone: Record<Status, string> = { Paid: 'success', Completed: 'success', Pending: 'warning', Cancelled: 'neutral', Voided: 'danger', Available: 'success', 'Out of stock': 'danger', Archived: 'neutral' };
 export function StatusBadge({ status }: { status: Status }) {
   return <span className={'status status-' + statusTone[status]}><span aria-hidden />{status}</span>;
 }
@@ -46,23 +46,34 @@ export function StatisticsCard({ label, value, icon: Icon, support, trend, spark
     </ContentState>
   </div>;
 }
-export function ProductCard({ name, image, volume, price, cost, margin, stock, status, archived, loading, onManage, onContext }: {
+export function ProductCard({ name, image, volume, price, cost, margin, stock, status, archived, loading, onManage, onContext, variant = 'standard' }: {
   name: string; image?: string; volume: string; price: string; cost: string; margin: string; stock: number; status: Status;
   archived?: boolean; loading?: boolean; onManage?: () => void; onContext?: () => void;
+  variant?: 'standard' | 'editorial';
 }) {
-  if (loading) return <div className="content-card product-card" aria-label="Loading product" role="status"><Skeleton className="product-stage" /><div className="product-content"><Skeleton className="sk-line" /><Skeleton className="sk-value" /></div></div>;
-  return <article className={'content-card product-card' + (onManage || onContext ? ' lift' : '')}>
+  const editorial = variant === 'editorial';
+  const cardClass = 'content-card product-card' + (editorial ? ' product-card-editorial' : '');
+  if (loading) return <div className={cardClass} aria-label="Loading product" role="status"><Skeleton className="product-stage" /><div className={'product-content' + (editorial ? ' product-content-editorial' : '')}><Skeleton className="sk-line" /><Skeleton className="sk-value" />{editorial && <><Skeleton className="sk-line" /><Skeleton className="sk-value" /></>}</div></div>;
+  return <article className={cardClass + (onManage || onContext ? ' lift' : '')}>
     <div className="product-stage">
       {image ? <img src={image} alt={name} /> : <div className="image-placeholder"><ImageSquare size={32} weight="duotone" aria-hidden /><span>No image</span></div>}
-      <span className="volume-label">{volume}</span>
+      {!editorial && <span className="volume-label">{volume}</span>}
       {onContext && <Button className="product-context" variant="secondary" size="compact" onClick={onContext}>Details</Button>}
     </div>
-    <div className="product-content"><p className="help">HSI Motivational Perfumes</p><h3>{name}</h3>
+    {editorial ? <div className="product-content product-content-editorial">
+      <p className="product-subtitle">HSI Motivational · {volume}</p><h3>{name}</h3>
+      <div className="product-price-row"><div className="product-price numeric">{price}</div>
+        <span className={'product-stock numeric ' + (archived || status === 'Archived' ? 'product-stock-archived' : stock > 0 ? 'product-stock-available' : 'product-stock-out')}>
+          <span aria-hidden className="product-stock-dot" />{archived || status === 'Archived' ? 'Archived' : stock > 0 ? <><AnimatedNumber value={stock} /> available</> : 'Out of stock'}
+        </span>
+      </div>
+      <dl className="product-details"><div><dt>Average cost</dt><dd>{cost}</dd></div><div><dt>Unit margin</dt><dd>{margin}</dd></div></dl>
+    </div> : <div className="product-content"><p className="help">HSI Motivational Perfumes</p><h3>{name}</h3>
       <div className="product-price numeric">{price}</div>
       <div className="spread"><StatusBadge status={archived ? 'Archived' : status} /><span className="help numeric"><AnimatedNumber value={stock} /> available</span></div>
       <dl className="product-details"><div><dt>Average unit cost</dt><dd>{cost}</dd></div><div><dt>Unit margin</dt><dd>{margin}</dd></div></dl>
-    </div>
-    {onManage && <div className="product-footer"><Button variant="ghost" onClick={onManage}>Manage product <ArrowRight className="directional action-reveal" size={18} /></Button></div>}
+    </div>}
+    {onManage && <div className="product-footer"><Button variant="ghost" size={editorial ? 'compact' : 'standard'} onClick={onManage}>Manage product <ArrowRight className="directional action-reveal" size={18} /></Button></div>}
   </article>;
 }
 export function Pagination({ page, total, onChange }: { page: number; total: number; onChange: (page: number) => void }) {

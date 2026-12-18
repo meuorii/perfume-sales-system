@@ -7,7 +7,7 @@ import { queryClient, sessionKey, useSession } from '../auth/queries';
 const decimal = z.string();
 export const productSchema = z.object({
   id: z.string(), name: z.string(), volumeMl: z.number(), sellingPrice: decimal,
-  averageCost: decimal.nullable(), stock: z.number(), reserved: z.number(), lowThreshold: z.number(),
+  averageCost: decimal.nullable(), stock: z.number(), reserved: z.number(),
   imageKey: z.string().nullable(), archivedAt: z.string().nullable(), version: z.number(),
   createdAt: z.string(), updatedAt: z.string(),
 });
@@ -19,7 +19,7 @@ export const movementSchema = z.object({
   notes: z.string().nullable(), valuation: z.string(), createdAt: z.string(),
 });
 export type Movement = z.infer<typeof movementSchema>;
-export const summarySchema = z.object({ activeProducts: z.number(), availableStock: z.number(), lowStock: z.number(), inventoryValue: decimal });
+export const summarySchema = z.object({ activeProducts: z.number(), availableStock: z.number(), outOfStock: z.number(), inventoryValue: decimal });
 export const saleSchema = z.object({
   id: z.string(), reference: z.string(), receiptReference: z.string().nullable(), status: z.enum(['pending','completed','cancelled','voided']),
   subtotal: decimal, discount: decimal, total: decimal, paymentMethod: z.enum(['cash','gcash','bank']),

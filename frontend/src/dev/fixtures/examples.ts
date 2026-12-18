@@ -11,7 +11,7 @@ export const chartData: ChartPoint[] = [
 ];
 export const products = [
   { name: 'Example fragrance · 50 ml', volume: '50 ml', price: '₱850.00', cost: '₱420.00', margin: '₱430.00', stock: 24, status: 'Available' as Status },
-  { name: 'Example fragrance · 30 ml', volume: '30 ml', price: '₱580.00', cost: '₱290.00', margin: '₱290.00', stock: 3, status: 'Low stock' as Status },
+  { name: 'Example fragrance · 30 ml', volume: '30 ml', price: '₱580.00', cost: '₱290.00', margin: '₱290.00', stock: 3, status: 'Available' as Status },
 ];
 export type ExampleRow = { reference: string; description: string; status: Status; amount: number };
 export const rows: ExampleRow[] = [

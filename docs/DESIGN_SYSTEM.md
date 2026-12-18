@@ -99,3 +99,6 @@ Run `npm run dev` from `frontend` and open `/__preview` to review the real compo
 
 Phase 3 extends C05.1 with a numeric formatter for count and currency metrics, C05.2 with average unit cost and margin, and C06.1 with server-managed filtering and pagination. Completed sales use the success status treatment. The product and sales workspaces reuse the existing dialogs, fields, selects and document reveal.
 
+### M04 Modern Editorial product card
+The C05.2 editorial variant uses a square, contained product image followed by the brand and volume, product name, price and availability. A subtle divider separates the two-column cost and margin details from the main content. The existing manage action remains in the footer. Long names and amounts wrap, and financial fields can stack in narrow cards.
+

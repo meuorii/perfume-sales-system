@@ -16,7 +16,6 @@ pub struct Product {
     pub average_cost: Option<Decimal>,
     pub stock: i32,
     pub reserved: i32,
-    pub low_threshold: i32,
     pub image_key: Option<String>,
     pub archived_at: Option<DateTime<Utc>>,
     pub version: i64,
@@ -29,7 +28,6 @@ pub struct ProductInput {
     pub name: String,
     pub volume_ml: i32,
     pub selling_price: String,
-    pub low_threshold: i32,
 }
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -58,12 +56,6 @@ impl ProductInput {
             return Err(ApiError::field(
                 "volumeMl",
                 "Enter a valid positive volume.",
-            ));
-        }
-        if !(0..=100000000).contains(&self.low_threshold) {
-            return Err(ApiError::field(
-                "lowThreshold",
-                "Enter a valid stock threshold.",
             ));
         }
         let price = money(&self.selling_price).map_err(|_| {
@@ -109,14 +101,14 @@ pub async fn list(
     let status = q.status.as_deref().unwrap_or("active");
     let stock = q.stock.as_deref().unwrap_or("all");
     if !matches!(status, "active" | "archived" | "all")
-        || !matches!(stock, "all" | "available" | "low" | "out")
+        || !matches!(stock, "all" | "available" | "out")
     {
         return Err(ApiError::field(
             "initialStock",
             "Enter a valid opening quantity.",
         ));
     }
-    let where_sql = " FROM hsi.products WHERE name ILIKE $1 AND ($2='all' OR ($2='active' AND archived_at IS NULL) OR ($2='archived' AND archived_at IS NOT NULL)) AND ($3='all' OR ($3='out' AND stock-reserved=0) OR ($3='low' AND stock-reserved>0 AND stock-reserved<=low_threshold) OR ($3='available' AND stock-reserved>low_threshold))";
+    let where_sql = " FROM hsi.products WHERE name ILIKE $1 AND ($2='all' OR ($2='active' AND archived_at IS NULL) OR ($2='archived' AND archived_at IS NOT NULL)) AND ($3='all' OR (archived_at IS NULL AND (($3='out' AND stock-reserved=0) OR ($3='available' AND stock-reserved>0))))";
     let pattern = q.pattern();
     let count: i64 = sqlx::query_scalar(&format!("SELECT count(*){where_sql}"))
         .bind(&pattern)
@@ -174,8 +166,8 @@ pub async fn create(
         return Ok(Json(find(&s.0.pool, existing).await?));
     }
     let average = if body.initial_stock > 0 { cost } else { None };
-    sqlx::query("INSERT INTO hsi.products(id,name,volume_ml,selling_price,average_cost,stock,low_threshold) VALUES($1,$2,$3,$4,$5,$6,$7)")
- .bind(id).bind(&name).bind(body.product.volume_ml).bind(price).bind(average).bind(body.initial_stock).bind(body.product.low_threshold).execute(&mut *tx).await.map_err(db)?;
+    sqlx::query("INSERT INTO hsi.products(id,name,volume_ml,selling_price,average_cost,stock) VALUES($1,$2,$3,$4,$5,$6)")
+ .bind(id).bind(&name).bind(body.product.volume_ml).bind(price).bind(average).bind(body.initial_stock).execute(&mut *tx).await.map_err(db)?;
     if let Some(c) = average {
         movement(
             &mut tx,
@@ -204,8 +196,8 @@ pub async fn update(
     ApiJson(body): ApiJson<UpdateProduct>,
 ) -> Result<Json<Product>, ApiError> {
     let (name, price) = body.product.validate()?;
-    let n=sqlx::query("UPDATE hsi.products SET name=$2,volume_ml=$3,selling_price=$4,low_threshold=$5,version=version+1,updated_at=now() WHERE id=$1 AND version=$6 AND archived_at IS NULL")
- .bind(id).bind(name).bind(body.product.volume_ml).bind(price).bind(body.product.low_threshold).bind(body.version).execute(&s.0.pool).await.map_err(db)?.rows_affected();
+    let n=sqlx::query("UPDATE hsi.products SET name=$2,volume_ml=$3,selling_price=$4,version=version+1,updated_at=now() WHERE id=$1 AND version=$5 AND archived_at IS NULL")
+ .bind(id).bind(name).bind(body.product.volume_ml).bind(price).bind(body.version).execute(&s.0.pool).await.map_err(db)?.rows_affected();
     if n == 0 {
         find(&s.0.pool, id).await?;
         return Err(conflict());
@@ -241,12 +233,30 @@ pub async fn restore(
 mod tests {
     use super::*;
     #[test]
+    fn accepts_create_and_edit_without_threshold() {
+        let product = serde_json::json!({"name":"Rose","volumeMl":50,"sellingPrice":"100"});
+        let create: CreateProduct = serde_json::from_value(serde_json::json!({
+            "key": Uuid::nil(), "product": product, "initialStock": 0, "unitCost": null
+        }))
+        .unwrap();
+        assert!(create.product.validate().is_ok());
+        let update: UpdateProduct = serde_json::from_value(serde_json::json!({
+            "product": product, "version": 1
+        }))
+        .unwrap();
+        assert!(update.product.validate().is_ok());
+        assert!(
+            serde_json::to_value(create).unwrap()["product"]
+                .get("lowThreshold")
+                .is_none()
+        );
+    }
+    #[test]
     fn validates_product() {
         let mut p = ProductInput {
             name: "  Test  ".into(),
             volume_ml: 50,
             selling_price: "100.00".into(),
-            low_threshold: 0,
         };
         assert_eq!(p.validate().unwrap().0, "Test");
         p.selling_price = "0".into();

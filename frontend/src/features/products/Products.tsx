@@ -4,18 +4,14 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Package, Stack, WarningCircle, Plus, ClockCounterClockwise, PencilSimple, Archive, ArrowUUpLeft, ArrowLineDown, SlidersHorizontal } from '@phosphor-icons/react';
 import { Button, Field, PrecisionSelect, TextArea } from '../../components/ui/controls';
-import { EmptyState, Pagination, ProductCard, StatisticsCard, type Status } from '../../components/ui/content';
+import { EmptyState, Pagination, ProductCard, StatisticsCard } from '../../components/ui/content';
 import { PrecisionDialog, notify } from '../../components/ui/overlays';
 import { PageHeading } from '../../components/layout/AppShell';
 import { ApiFailure, errorMessage } from '../auth/api';
 import { money, pageSchema, productSchema, queryString, request, summarySchema, useBusinessMutation, useDebounced, type Product } from '../business/api';
 import { StockHistory } from '../inventory/StockHistory';
 import { currency, formSchema, type ProductFormValues } from './validation';
-
-function stockStatus(p: Product): Status {
-  const available = p.stock - p.reserved;
-  return available === 0 ? 'Out of stock' : available <= p.lowThreshold ? 'Low stock' : 'Available';
-}
+import { stockStatus } from './stockStatus';
 
 function ProductForm({ product, close }: { product?: Product; close: () => void }) {
   const mutation = useBusinessMutation();
@@ -28,7 +24,7 @@ function ProductForm({ product, close }: { product?: Product; close: () => void 
   const input = useRef<HTMLInputElement>(null);
   const form = useForm<ProductFormValues>({ resolver: zodResolver(formSchema), defaultValues: {
     name: product?.name ?? '', volume: String(product?.volumeMl ?? 50), price: product?.sellingPrice ?? '',
-    stock: '0', cost: '', threshold: String(product?.lowThreshold ?? 5),
+    stock: '0', cost: '',
   } });
   function selectFile(next?: File) {
     if (preview) URL.revokeObjectURL(preview);
@@ -42,7 +38,7 @@ function ProductForm({ product, close }: { product?: Product; close: () => void 
   function finish() { if (preview) URL.revokeObjectURL(preview); close(); }
   const submit = form.handleSubmit(async values => {
     setFailure('');
-    const data = { name: values.name, volumeMl: Number(values.volume), sellingPrice: values.price, lowThreshold: Number(values.threshold) };
+    const data = { name: values.name, volumeMl: Number(values.volume), sellingPrice: values.price };
     let current = saved;
     try {
       const result = current
@@ -55,7 +51,7 @@ function ProductForm({ product, close }: { product?: Product; close: () => void 
     } catch (e) {
       if (e instanceof ApiFailure) {
         const fields: Record<string, keyof ProductFormValues> = { name:'name', volumeMl:'volume', sellingPrice:'price',
-          lowThreshold:'threshold', initialStock:'stock', unitCost:'cost' };
+          initialStock:'stock', unitCost:'cost' };
         for (const [key,message] of Object.entries(e.fieldErrors)) {
           const field = fields[key];
           if (field) form.setError(field, { type:'server', message });
@@ -85,7 +81,6 @@ function ProductForm({ product, close }: { product?: Product; close: () => void 
         <Field label="Selling price (PHP)" inputMode="decimal" {...form.register('price')} error={form.formState.errors.price?.message} />
         {!product && !saved && <><Field label="Initial stock" inputMode="numeric" {...form.register('stock')} error={form.formState.errors.stock?.message} />
           <Field label="Unit purchase cost (PHP)" inputMode="decimal" {...form.register('cost')} error={form.formState.errors.cost?.message} /></>}
-        <Field label="Low-stock threshold" inputMode="numeric" {...form.register('threshold')} error={form.formState.errors.threshold?.message} />
       </div>
       {failure && <p role="alert" className="field-error">{failure}</p>}
       <button type="submit" hidden />
@@ -157,17 +152,17 @@ export function Products() {
     <div className="business-stats">
       <StatisticsCard label="Active products" icon={Package} value={summary.data?.activeProducts} loading={summary.isPending} error={summary.isError ? errorMessage(summary.error) : undefined} spotlight />
       <StatisticsCard label="Available stock" icon={Stack} value={summary.data?.availableStock} loading={summary.isPending} spotlight />
-      <StatisticsCard label="Low-stock products" icon={WarningCircle} value={summary.data?.lowStock} loading={summary.isPending} spotlight />
+      <StatisticsCard label="Out-of-stock products" icon={WarningCircle} value={summary.data?.outOfStock} loading={summary.isPending} spotlight />
     </div>
     <div className="business-toolbar">
       <Field label="Search products" placeholder="Perfume name" value={search} onChange={e => {setSearch(e.target.value);setPage(1);}} />
       <PrecisionSelect label="Product status" value={status} onChange={v => {setStatus(v);setPage(1);}} options={[{value:'active',label:'Active'},{value:'archived',label:'Archived'},{value:'all',label:'All'}]} />
-      <PrecisionSelect label="Stock status" value={stock} onChange={v => {setStock(v);setPage(1);}} options={[{value:'all',label:'All stock'},{value:'available',label:'Available'},{value:'low',label:'Low stock'},{value:'out',label:'Out of stock'}]} />
+      <PrecisionSelect label="Stock status" value={stock} onChange={v => {setStock(v);setPage(1);}} options={[{value:'all',label:'All stock'},{value:'available',label:'Available'},{value:'out',label:'Out of stock'}]} />
     </div>
     {list.isError ? <EmptyState error title="Unable to load products" description={errorMessage(list.error)} action={<Button variant="outline" onClick={() => { void list.refetch(); }}>Retry</Button>} /> :
-      list.isPending ? <div className="product-grid">{[1,2,3].map(n => <ProductCard key={n} name="" volume="" price="" cost="" margin="" stock={0} status="Available" loading />)}</div> :
+      list.isPending ? <div className="product-grid">{[1,2,3].map(n => <ProductCard key={n} variant="editorial" name="" volume="" price="" cost="" margin="" stock={0} status="Available" loading />)}</div> :
       list.data.items.length === 0 ? <EmptyState title={search ? 'No matching products' : 'No products'} description="Change the filters or add a product to get started." /> :
-      <div className="product-grid">{list.data.items.map(p => <ProductCard key={p.id} name={p.name} volume={p.volumeMl + ' mL'}
+      <div className="product-grid">{list.data.items.map(p => <ProductCard key={p.id} variant="editorial" name={p.name} volume={p.volumeMl + ' mL'}
         image={p.imageKey ? '/api/v1/products/' + p.id + '/image?v=' + p.version : undefined} price={money(p.sellingPrice)}
         cost={money(p.averageCost)} margin={p.averageCost === null ? '—' : money(String(Number(p.sellingPrice) - Number(p.averageCost)))}
         stock={p.stock-p.reserved} status={stockStatus(p)} archived={!!p.archivedAt} onManage={() => {setSelected(p);setMode('manage');}} />)}</div>}
