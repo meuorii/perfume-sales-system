@@ -7,9 +7,9 @@ HSI is a private single-owner business workspace. Use the hsi. wordmark where ap
 - Frontend uses React, Vite, TypeScript, Tailwind CSS, Base UI, Geist, Phosphor Icons, Motion for React, React Router, Recharts, Sonner and TanStack Table.
 - Use React Hook Form and Zod for suitable forms and TanStack Query for server state.
 - The backend uses Rust, Axum, Tokio and SQLx with Supabase PostgreSQL. The Rust REST API owns authentication and business rules. Use secure single-owner server-side sessions, Argon2id and exact decimal monetary arithmetic.
-- Supabase is the managed PostgreSQL database. Do not introduce Supabase Auth, Storage, Realtime or Edge Functions without explicit approval.
+- Supabase is the managed PostgreSQL database. Phase 3 authorizes the private product-images Storage bucket through the Rust API. Do not introduce Supabase Auth, Realtime or Edge Functions without explicit approval.
 - Implement only the approved phase. Inspect existing source first and preserve completed phases. Keep development fixtures isolated. Never create fake production records or authentication.
-- Do not add multi-user management, public registration, e-commerce, AI, payment gateways or logo/product uploads.
+- Do not add multi-user management, public registration, e-commerce, AI, payment gateways or logo uploads. Product image uploads must use the authenticated private Storage workflow.
 
 ## Design and motion
 - Preserve Graphite + HSI Blue, Dark/Light/System preferences, five surface levels, Geist typography and Phosphor Regular/Duotone.
@@ -30,4 +30,5 @@ HSI is a private single-owner business workspace. Use the hsi. wordmark where ap
 - Run migrations explicitly. Live database mutations and cloud integration tests require owner authorization. Use only explicitly designated disposable databases for database tests.
 - Use the guided `setup_database` command for authorized Supabase setup. Preserve working credentials and existing owners. Require explicit confirmation before rotating a runtime password.
 - Keep administrative credentials in .env.migration and runtime credentials in .env. Verify Git ignore and tracking status before writing secrets. Never log passwords or SCRAM verifiers.
+- Keep the Supabase Storage server key in the private backend environment only. Never expose it through Vite. Stock changes and sale transitions must be transactional and preserve movement history.
 

@@ -22,9 +22,32 @@ pub async fn migrate(conn: &mut PgConnection) -> AdminResult<()> {
 
 pub async fn grant_runtime(conn: &mut PgConnection) -> AdminResult<()> {
     sqlx::raw_sql(include_str!("../ops/runtime-role.sql"))
-        .execute(conn)
+        .execute(&mut *conn)
         .await
         .map_err(|_| "Cannot apply the restricted runtime grants")?;
+    let verified: bool = sqlx::query_scalar(
+        "SELECT
+         NOT EXISTS (
+           SELECT 1 FROM unnest(ARRAY['products','stock_movements','operation_keys','storage_cleanup','sales','sale_items','sale_events']) t
+           WHERE NOT COALESCE(has_table_privilege('hsi_app', to_regclass('hsi.' || t), 'SELECT'), false)
+              OR NOT COALESCE(has_table_privilege('hsi_app', to_regclass('hsi.' || t), 'INSERT'), false)
+         )
+         AND NOT EXISTS (
+           SELECT 1 FROM unnest(ARRAY['stock_movements','operation_keys','sale_events']) t
+           WHERE has_table_privilege('hsi_app', to_regclass('hsi.' || t), 'UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+              OR has_any_column_privilege('hsi_app', to_regclass('hsi.' || t), 'UPDATE')
+         )
+         AND NOT COALESCE(has_table_privilege('hsi_app', 'hsi.products', 'DELETE,TRUNCATE,REFERENCES,TRIGGER'), true)
+         AND NOT COALESCE(has_table_privilege('hsi_app', 'hsi.sales', 'DELETE,TRUNCATE,REFERENCES,TRIGGER'), true)
+         AND COALESCE(has_column_privilege('hsi_app', 'hsi.products', 'reserved', 'UPDATE'), false)
+         AND COALESCE(has_column_privilege('hsi_app', 'hsi.sales', 'status', 'UPDATE'), false)
+         AND COALESCE(has_column_privilege('hsi_app', 'hsi.sale_items', 'unit_cost', 'UPDATE'), false)
+         AND COALESCE(has_table_privilege('hsi_app', 'hsi.sale_items', 'DELETE'), false)
+         AND COALESCE(has_table_privilege('hsi_app', 'hsi.storage_cleanup', 'DELETE'), false)"
+    ).fetch_one(conn).await.map_err(|_| "Cannot verify business runtime privileges")?;
+    if !verified {
+        return Err("Business runtime privileges are missing or broader than expected");
+    }
     Ok(())
 }
 

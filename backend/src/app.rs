@@ -19,6 +19,7 @@ pub struct Inner {
     pub limiter: Limiter,
     pub password_work: Arc<Semaphore>,
     pub dummy_hash: String,
+    pub storage: Option<crate::business::storage::Storage>,
 }
 impl AppState {
     pub fn new(config: Config, pool: PgPool) -> Result<Self, SecurityError> {
@@ -32,6 +33,7 @@ impl AppState {
             limiter: Limiter::new(config.rate_window, config.rate_attempts),
             password_work: Arc::new(Semaphore::new(2)),
             dummy_hash,
+            storage: crate::business::storage::Storage::from_env().map_err(|_| SecurityError)?,
         })))
     }
 }

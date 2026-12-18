@@ -17,10 +17,22 @@ async fn main() {
     }
 }
 async fn run() -> Result<(), &'static str> {
-    let config = DatabaseConfig::load("MIGRATION_DATABASE_URL")
+    let mut config = DatabaseConfig::load("MIGRATION_DATABASE_URL")
         .map_err(|_| "Invalid migration configuration")?;
+    // Read only the shared certificate path from the runtime file.
+    if std::env::var_os("DATABASE_SSL_ROOT_CERT").is_none()
+        && let Ok(entries) = dotenvy::from_filename_iter(".env")
+    {
+        for (key, value) in entries.flatten() {
+            if key == "DATABASE_SSL_ROOT_CERT" && !value.is_empty() {
+                config.options = config.options.ssl_root_cert(value);
+                break;
+            }
+        }
+    }
     let mut conn = PgConnection::connect_with(&config.options)
         .await
         .map_err(|_| "Cannot connect to the migration database")?;
-    administration::migrate(&mut conn).await
+    administration::migrate(&mut conn).await?;
+    administration::grant_runtime(&mut conn).await
 }

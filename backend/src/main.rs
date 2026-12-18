@@ -1,4 +1,6 @@
-use hsi_backend::{app::AppState, config::Config, database, router::application};
+use hsi_backend::{
+    app::AppState, business::storage, config::Config, database, router::application,
+};
 use std::net::SocketAddr;
 use tracing_subscriber::EnvFilter;
 
@@ -25,6 +27,20 @@ async fn run() -> Result<(), ()> {
     let listener = tokio::net::TcpListener::bind(address)
         .await
         .map_err(|_| ())?;
+    let cleanup_task = if state.0.storage.is_some() {
+        let cleanup_state = state.clone();
+        Some(tokio::spawn(async move {
+            let mut interval = tokio::time::interval(std::time::Duration::from_secs(3600));
+            loop {
+                interval.tick().await;
+                if storage::sweep(&cleanup_state).await.is_err() {
+                    tracing::warn!("storage cleanup sweep deferred");
+                }
+            }
+        }))
+    } else {
+        None
+    };
     tracing::info!(%address, "HSI API listening");
     axum::serve(
         listener,
@@ -35,6 +51,9 @@ async fn run() -> Result<(), ()> {
     })
     .await
     .map_err(|_| ())?;
+    if let Some(task) = cleanup_task {
+        task.abort();
+    }
     pool.close().await;
     tracing::info!("HSI API stopped");
     Ok(())

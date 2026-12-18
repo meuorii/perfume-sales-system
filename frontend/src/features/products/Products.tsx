@@ -1,0 +1,190 @@
+import { useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Package, Stack, WarningCircle, Plus, ClockCounterClockwise, PencilSimple, Archive, ArrowUUpLeft, ArrowLineDown, SlidersHorizontal } from '@phosphor-icons/react';
+import { Button, Field, PrecisionSelect, TextArea } from '../../components/ui/controls';
+import { EmptyState, Pagination, ProductCard, StatisticsCard, type Status } from '../../components/ui/content';
+import { PrecisionDialog, notify } from '../../components/ui/overlays';
+import { PageHeading } from '../../components/layout/AppShell';
+import { ApiFailure, errorMessage } from '../auth/api';
+import { money, pageSchema, productSchema, queryString, request, summarySchema, useBusinessMutation, useDebounced, type Product } from '../business/api';
+import { StockHistory } from '../inventory/StockHistory';
+import { currency, formSchema, type ProductFormValues } from './validation';
+
+function stockStatus(p: Product): Status {
+  const available = p.stock - p.reserved;
+  return available === 0 ? 'Out of stock' : available <= p.lowThreshold ? 'Low stock' : 'Available';
+}
+
+function ProductForm({ product, close }: { product?: Product; close: () => void }) {
+  const mutation = useBusinessMutation();
+  const [key] = useState(() => crypto.randomUUID());
+  const [saved, setSaved] = useState<Product | undefined>(product);
+  const [file, setFile] = useState<File>();
+  const [preview, setPreview] = useState<string>();
+  const [remove, setRemove] = useState(false);
+  const [failure, setFailure] = useState('');
+  const input = useRef<HTMLInputElement>(null);
+  const form = useForm<ProductFormValues>({ resolver: zodResolver(formSchema), defaultValues: {
+    name: product?.name ?? '', volume: String(product?.volumeMl ?? 50), price: product?.sellingPrice ?? '',
+    stock: '0', cost: '', threshold: String(product?.lowThreshold ?? 5),
+  } });
+  function selectFile(next?: File) {
+    if (preview) URL.revokeObjectURL(preview);
+    setPreview(undefined); setFile(undefined);
+    if (!next) return;
+    if (!['image/jpeg','image/png','image/webp'].includes(next.type) || next.size > 5 * 1024 * 1024) {
+      setFailure('Choose a JPEG, PNG or WebP image up to 5 MB.'); return;
+    }
+    setFailure(''); setFile(next); setPreview(URL.createObjectURL(next)); setRemove(false);
+  }
+  function finish() { if (preview) URL.revokeObjectURL(preview); close(); }
+  const submit = form.handleSubmit(async values => {
+    setFailure('');
+    const data = { name: values.name, volumeMl: Number(values.volume), sellingPrice: values.price, lowThreshold: Number(values.threshold) };
+    let current = saved;
+    try {
+      const result = current
+        ? await mutation.mutateAsync({ path: '/products/' + current.id, method: 'PATCH', body: { product: data, version: current.version } })
+        : await mutation.mutateAsync({ path: '/products', body: { key, product: data, initialStock: Number(values.stock), unitCost: values.cost || null } });
+      current = productSchema.parse(result); setSaved(current);
+      if (file) await mutation.mutateAsync({ path: '/products/' + current.id + '/image', body: file });
+      else if (remove && current.imageKey) await mutation.mutateAsync({ path: '/products/' + current.id + '/image', method: 'DELETE' });
+      notify('success', product ? 'Product updated' : 'Product created'); finish();
+    } catch (e) {
+      if (e instanceof ApiFailure) {
+        const fields: Record<string, keyof ProductFormValues> = { name:'name', volumeMl:'volume', sellingPrice:'price',
+          lowThreshold:'threshold', initialStock:'stock', unitCost:'cost' };
+        for (const [key,message] of Object.entries(e.fieldErrors)) {
+          const field = fields[key];
+          if (field) form.setError(field, { type:'server', message });
+        }
+      }
+      setFailure((current && !product ? 'Product saved. ' : '') + errorMessage(e));
+    }
+  });
+  return <PrecisionDialog open onOpenChange={open => { if (!open && !mutation.isPending) finish(); }}
+    title={product ? 'Edit product' : 'Add product'} description="Manage product information and its image."
+    actions={<><Button variant="outline" disabled={mutation.isPending} onClick={finish}>Cancel</Button>
+      <Button state={mutation.isPending ? 'loading' : 'idle'} onClick={() => { void submit(); }}>Save product</Button></>}>
+    <form className="business-form" onSubmit={submit}>
+      <div className="image-editor">
+        {(preview || (saved?.imageKey && !remove)) && <img src={preview || '/api/v1/products/' + saved?.id + '/image?v=' + saved?.version} alt="Product image preview" />}
+        <div><label className="field-label" htmlFor="product-image">Product image</label>
+          <input ref={input} id="product-image" type="file" accept="image/jpeg,image/png,image/webp" onChange={e => selectFile(e.target.files?.[0])} />
+          <p className="help">JPEG, PNG or WebP, up to 5 MB.</p>
+          {(file || saved?.imageKey) && !remove && <Button variant="ghost" size="compact" onClick={() => {
+            selectFile(); setRemove(true); if (input.current) input.current.value = '';
+          }}>Remove image</Button>}
+        </div>
+      </div>
+      <Field label="Perfume name" {...form.register('name')} error={form.formState.errors.name?.message} />
+      <div className="form-grid">
+        <Field label="Volume (mL)" inputMode="numeric" {...form.register('volume')} error={form.formState.errors.volume?.message} />
+        <Field label="Selling price (PHP)" inputMode="decimal" {...form.register('price')} error={form.formState.errors.price?.message} />
+        {!product && !saved && <><Field label="Initial stock" inputMode="numeric" {...form.register('stock')} error={form.formState.errors.stock?.message} />
+          <Field label="Unit purchase cost (PHP)" inputMode="decimal" {...form.register('cost')} error={form.formState.errors.cost?.message} /></>}
+        <Field label="Low-stock threshold" inputMode="numeric" {...form.register('threshold')} error={form.formState.errors.threshold?.message} />
+      </div>
+      {failure && <p role="alert" className="field-error">{failure}</p>}
+      <button type="submit" hidden />
+    </form>
+  </PrecisionDialog>;
+}
+
+function StockDialog({ product: p, mode, close }: { product: Product; mode: 'restock' | 'adjust'; close: () => void }) {
+  const mutation = useBusinessMutation(); const key = useRef(crypto.randomUUID());
+  const [quantity, setQuantity] = useState('1'); const [cost, setCost] = useState('');
+  const [direction, setDirection] = useState('out'); const [reason, setReason] = useState('physical_count');
+  const [notes, setNotes] = useState(''); const [error, setError] = useState('');
+  const restock = mode === 'restock';
+  async function save() {
+    const qty = Number(quantity);
+    if (!/^\d+$/.test(quantity) || qty < 1 || qty > 1000000 || (restock && !currency.safeParse(cost).success)
+      || (!restock && reason === 'other' && !notes.trim()) || (cost && !currency.safeParse(cost).success)) {
+      setError('Check the quantity, cost and required notes.'); return;
+    }
+    setError('');
+    try {
+      await mutation.mutateAsync({ path: '/products/' + p.id + (restock ? '/restock' : '/adjustments'),
+        body: restock ? { key: key.current, quantity: qty, unitCost: cost, notes: notes || null }
+          : { key: key.current, quantity: qty, direction, reason, notes: notes || null, unitCost: cost || null } });
+      notify('success', restock ? 'Stock received' : 'Stock adjusted'); close();
+    } catch (e) { setError(errorMessage(e)); }
+  }
+  return <PrecisionDialog open onOpenChange={v => { if (!v && !mutation.isPending) close(); }}
+    title={restock ? 'Restock product' : 'Adjust stock'} description={p.name}
+    actions={<><Button variant="outline" onClick={close} disabled={mutation.isPending}>Cancel</Button><Button state={mutation.isPending ? 'loading' : 'idle'} onClick={() => { void save(); }}>Confirm</Button></>}>
+    <div className="business-form"><p className="muted">On hand {p.stock} · Reserved {p.reserved} · Average cost {money(p.averageCost)}</p>
+      {!restock && <><PrecisionSelect label="Direction" value={direction} onChange={v => { setDirection(v); setReason('physical_count'); }}
+        options={[{value:'in',label:'Stock in'},{value:'out',label:'Stock out'}]} />
+        <PrecisionSelect label="Reason" value={reason} onChange={setReason} options={[
+          {value:'physical_count',label:'Physical count correction'},{value:'other',label:'Other'},
+          ...(direction === 'out' ? [{value:'damaged',label:'Damaged'},{value:'lost',label:'Lost'}] : []),
+        ]} /></>}
+      <Field label="Quantity" inputMode="numeric" value={quantity} onChange={e => setQuantity(e.target.value)} />
+      {(restock || (direction === 'in' && !p.averageCost)) && <Field label="Unit purchase cost (PHP)" inputMode="decimal" value={cost} onChange={e => setCost(e.target.value)} />}
+      <TextArea label="Notes" maxLength={500} value={notes} onChange={e => setNotes(e.target.value)} />
+      {Number.isFinite(Number(quantity)) && <p className="help">New stock {p.stock + (restock || direction === 'in' ? 1 : -1) * Number(quantity)}
+        {restock && cost && quantity ? ' · Batch cost ' + money(String(Number(cost) * Number(quantity))) : ''}</p>}
+      {error && <p className="field-error" role="alert">{error}</p>}
+    </div>
+  </PrecisionDialog>;
+}
+
+type DialogMode = 'manage' | 'edit' | 'restock' | 'adjust' | 'archive' | 'restore';
+export function Products() {
+  const [search, setSearch] = useState(''); const debounced = useDebounced(search);
+  const [status, setStatus] = useState('active'); const [stock, setStock] = useState('all'); const [page, setPage] = useState(1);
+  const [history, setHistory] = useState<string | null>(null);
+  const [selected, setSelected] = useState<Product>(); const [mode, setMode] = useState<DialogMode | 'create'>();
+  const mutation = useBusinessMutation();
+  const list = useQuery({ queryKey: ['business','products',debounced,status,stock,page], queryFn: ({signal}) =>
+    request('/products' + queryString({ search: debounced, status, stock, page }) + (status === 'all' ? '&status=all' : ''), pageSchema(productSchema), {signal}) });
+  const summary = useQuery({ queryKey: ['business','inventory','summary'], queryFn: ({signal}) => request('/inventory/summary',summarySchema,{signal}) });
+  async function archive() {
+    if (!selected || (mode !== 'archive' && mode !== 'restore')) return;
+    try { await mutation.mutateAsync({path:'/products/' + selected.id + '/' + mode});
+      notify('success', mode === 'archive' ? 'Product archived' : 'Product restored'); setMode(undefined);
+    } catch (e) { notify('error',errorMessage(e)); }
+  }
+  if (history !== null) return <StockHistory initialProduct={history} onBack={() => setHistory(null)} />;
+  return <>
+    <div className="business-heading"><PageHeading title="Products & Inventory" description="Manage your perfume catalog and stock." />
+      <div className="control-row"><Button variant="outline" onClick={() => setHistory('')}><ClockCounterClockwise size={19} /> Stock history</Button>
+        <Button onClick={() => setMode('create')}><Plus size={19} /> Add product</Button></div></div>
+    <div className="business-stats">
+      <StatisticsCard label="Active products" icon={Package} value={summary.data?.activeProducts} loading={summary.isPending} error={summary.isError ? errorMessage(summary.error) : undefined} spotlight />
+      <StatisticsCard label="Available stock" icon={Stack} value={summary.data?.availableStock} loading={summary.isPending} spotlight />
+      <StatisticsCard label="Low-stock products" icon={WarningCircle} value={summary.data?.lowStock} loading={summary.isPending} spotlight />
+    </div>
+    <div className="business-toolbar">
+      <Field label="Search products" placeholder="Perfume name" value={search} onChange={e => {setSearch(e.target.value);setPage(1);}} />
+      <PrecisionSelect label="Product status" value={status} onChange={v => {setStatus(v);setPage(1);}} options={[{value:'active',label:'Active'},{value:'archived',label:'Archived'},{value:'all',label:'All'}]} />
+      <PrecisionSelect label="Stock status" value={stock} onChange={v => {setStock(v);setPage(1);}} options={[{value:'all',label:'All stock'},{value:'available',label:'Available'},{value:'low',label:'Low stock'},{value:'out',label:'Out of stock'}]} />
+    </div>
+    {list.isError ? <EmptyState error title="Unable to load products" description={errorMessage(list.error)} action={<Button variant="outline" onClick={() => { void list.refetch(); }}>Retry</Button>} /> :
+      list.isPending ? <div className="product-grid">{[1,2,3].map(n => <ProductCard key={n} name="" volume="" price="" cost="" margin="" stock={0} status="Available" loading />)}</div> :
+      list.data.items.length === 0 ? <EmptyState title={search ? 'No matching products' : 'No products'} description="Change the filters or add a product to get started." /> :
+      <div className="product-grid">{list.data.items.map(p => <ProductCard key={p.id} name={p.name} volume={p.volumeMl + ' mL'}
+        image={p.imageKey ? '/api/v1/products/' + p.id + '/image?v=' + p.version : undefined} price={money(p.sellingPrice)}
+        cost={money(p.averageCost)} margin={p.averageCost === null ? '—' : money(String(Number(p.sellingPrice) - Number(p.averageCost)))}
+        stock={p.stock-p.reserved} status={stockStatus(p)} archived={!!p.archivedAt} onManage={() => {setSelected(p);setMode('manage');}} />)}</div>}
+    {list.data && <Pagination page={page} total={Math.ceil(list.data.total / 20)} onChange={setPage} />}
+    {(mode === 'create' || mode === 'edit') && <ProductForm key={mode === 'edit' ? selected?.id : 'new'} product={mode === 'edit' ? selected : undefined} close={() => setMode(undefined)} />}
+    {selected && (mode === 'restock' || mode === 'adjust') && <StockDialog product={selected} mode={mode} close={() => setMode(undefined)} />}
+    {selected && mode === 'manage' && <PrecisionDialog open onOpenChange={v => {if (!v) setMode(undefined);}} title={selected.name} description={selected.volumeMl + ' mL · ' + money(selected.sellingPrice)}>
+      <div className="dialog-menu">
+        {!selected.archivedAt && <><Button variant="outline" onClick={() => setMode('edit')}><PencilSimple size={18} /> Edit product</Button>
+          <Button variant="outline" onClick={() => setMode('restock')}><ArrowLineDown size={18} /> Restock</Button>
+          <Button variant="outline" onClick={() => setMode('adjust')}><SlidersHorizontal size={18} /> Adjust stock</Button></>}
+        <Button variant="outline" onClick={() => {setHistory(selected.id);setMode(undefined);}}><ClockCounterClockwise size={18} /> Stock history</Button>
+        <Button variant="outline" onClick={() => setMode(selected.archivedAt ? 'restore' : 'archive')}>
+          {selected.archivedAt ? <ArrowUUpLeft size={18} /> : <Archive size={18} />}{selected.archivedAt ? 'Restore product' : 'Archive product'}</Button>
+      </div></PrecisionDialog>}
+    {selected && (mode === 'archive' || mode === 'restore') && <PrecisionDialog open onOpenChange={v => {if (!v) setMode(undefined);}}
+      title={mode === 'archive' ? 'Archive product?' : 'Restore product?'} description={selected.name + (mode === 'archive' ? ' will be hidden from active inventory. History is preserved. Pending reservations must be resolved first.' : ' will return to active inventory.')}
+      actions={<><Button variant="outline" onClick={() => setMode('manage')}>Cancel</Button><Button state={mutation.isPending ? 'loading' : 'idle'} onClick={() => { void archive(); }}>Confirm</Button></>} />}
+  </>;
+}

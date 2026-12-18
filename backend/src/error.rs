@@ -21,6 +21,7 @@ pub struct ApiError {
     pub code: &'static str,
     pub message: &'static str,
     pub retry_after: Option<u64>,
+    field_errors: BTreeMap<String, String>,
 }
 #[derive(Serialize)]
 struct ErrorBody {
@@ -41,6 +42,7 @@ impl ApiError {
             code,
             message,
             retry_after: None,
+            field_errors: BTreeMap::new(),
         }
     }
     pub fn invalid() -> Self {
@@ -50,12 +52,38 @@ impl ApiError {
             "The request is invalid.",
         )
     }
+    pub fn not_found() -> Self {
+        Self::new(
+            StatusCode::NOT_FOUND,
+            "NOT_FOUND",
+            "The requested record was not found.",
+        )
+    }
+    pub fn business_conflict() -> Self {
+        Self::new(
+            StatusCode::CONFLICT,
+            "CONFLICT",
+            "The record changed or this action is no longer available. Refresh and try again.",
+        )
+    }
+    pub fn insufficient_stock() -> Self {
+        Self::new(
+            StatusCode::CONFLICT,
+            "INSUFFICIENT_STOCK",
+            "There is insufficient available stock for this operation.",
+        )
+    }
     pub fn validation() -> Self {
         Self::new(
             StatusCode::UNPROCESSABLE_ENTITY,
             "VALIDATION_ERROR",
             "Check the supplied fields.",
         )
+    }
+    pub fn field(field: &'static str, message: &'static str) -> Self {
+        let mut error = Self::validation();
+        error.field_errors.insert(field.into(), message.into());
+        error
     }
     pub fn credentials() -> Self {
         tracing::info!("credential verification failed");
@@ -123,7 +151,7 @@ impl IntoResponse for ApiError {
                 error: ErrorBody {
                     code: self.code,
                     message: self.message,
-                    field_errors: BTreeMap::new(),
+                    field_errors: self.field_errors,
                 },
             }),
         )

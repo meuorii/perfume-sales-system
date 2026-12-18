@@ -14,14 +14,14 @@ export function EmptyState({ title, description, action, error = false }: { titl
     <h3>{title}</h3><p className="muted">{description}</p>{action}
   </div>;
 }
-export type Status = 'Paid' | 'Pending' | 'Cancelled' | 'Voided' | 'Available' | 'Low stock' | 'Out of stock' | 'Archived';
-const statusTone: Record<Status, string> = { Paid: 'success', Pending: 'warning', Cancelled: 'neutral', Voided: 'danger', Available: 'success', 'Low stock': 'warning', 'Out of stock': 'danger', Archived: 'neutral' };
+export type Status = 'Paid' | 'Completed' | 'Pending' | 'Cancelled' | 'Voided' | 'Available' | 'Low stock' | 'Out of stock' | 'Archived';
+const statusTone: Record<Status, string> = { Paid: 'success', Completed: 'success', Pending: 'warning', Cancelled: 'neutral', Voided: 'danger', Available: 'success', 'Low stock': 'warning', 'Out of stock': 'danger', Archived: 'neutral' };
 export function StatusBadge({ status }: { status: Status }) {
   return <span className={'status status-' + statusTone[status]}><span aria-hidden />{status}</span>;
 }
-export function StatisticsCard({ label, value, icon: Icon, support, trend, sparkline, loading, error, spotlight = false }: {
+export function StatisticsCard({ label, value, icon: Icon, support, trend, sparkline, loading, error, spotlight = false, format }: {
   label: string; value?: number; icon: ComponentType<IconProps>; support?: string; trend?: string; sparkline?: number[];
-  loading?: boolean; error?: string; spotlight?: boolean;
+  loading?: boolean; error?: string; spotlight?: boolean; format?: (n: number) => string;
 }) {
   const card = useRef<HTMLDivElement>(null);
   function point(e: PointerEvent<HTMLDivElement>) {
@@ -30,7 +30,7 @@ export function StatisticsCard({ label, value, icon: Icon, support, trend, spark
     card.current?.style.setProperty('--pointer-x', (e.clientX - rect.left) + 'px');
     card.current?.style.setProperty('--pointer-y', (e.clientY - rect.top) + 'px');
   }
-  const format = (n: number) => new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP', maximumFractionDigits: 2 }).format(n);
+  const defaultFormat = (n: number) => new Intl.NumberFormat('en-PH').format(n);
   const min = sparkline?.length ? Math.min(...sparkline) : 0;
   const max = sparkline?.length ? Math.max(...sparkline) : 0;
   const points = sparkline?.map((n, i) => (i / Math.max(1, sparkline.length - 1) * 100) + ',' + (28 - (n - min) / (max - min || 1) * 24)).join(' ');
@@ -39,7 +39,7 @@ export function StatisticsCard({ label, value, icon: Icon, support, trend, spark
       {trend && <span className="muted">{trend}</span>}</div>
     <ContentState loading={Boolean(loading)} placeholder={<div className="stats-loading" aria-label="Loading metric" role="status"><Skeleton className="sk-line" /><Skeleton className="sk-value" /></div>}>
       {error ? <p className="field-error" role="alert">{error}</p> : <>
-        <p className="muted">{label}</p><div className="metric-value">{value === undefined ? '—' : <AnimatedNumber value={value} format={format} />}</div>
+        <p className="muted">{label}</p><div className="metric-value">{value === undefined ? '—' : <AnimatedNumber value={value} format={format ?? defaultFormat} />}</div>
         {support && <p className="help">{support}</p>}
         {points && <svg className="sparkline" viewBox="0 0 100 32" role="img" aria-label="Supplied metric trend"><polyline points={points} fill="none" stroke="currentColor" strokeWidth="1.5" /></svg>}
       </>}
@@ -60,7 +60,7 @@ export function ProductCard({ name, image, volume, price, cost, margin, stock, s
     <div className="product-content"><p className="help">HSI Motivational Perfumes</p><h3>{name}</h3>
       <div className="product-price numeric">{price}</div>
       <div className="spread"><StatusBadge status={archived ? 'Archived' : status} /><span className="help numeric"><AnimatedNumber value={stock} /> available</span></div>
-      <dl className="product-details"><div><dt>Landed unit cost</dt><dd>{cost}</dd></div><div><dt>Unit margin</dt><dd>{margin}</dd></div></dl>
+      <dl className="product-details"><div><dt>Average unit cost</dt><dd>{cost}</dd></div><div><dt>Unit margin</dt><dd>{margin}</dd></div></dl>
     </div>
     {onManage && <div className="product-footer"><Button variant="ghost" onClick={onManage}>Manage product <ArrowRight className="directional action-reveal" size={18} /></Button></div>}
   </article>;

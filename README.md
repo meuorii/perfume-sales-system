@@ -1,6 +1,6 @@
 # HSI
 
-Private single-owner workspace for HSI Motivational Perfumes. Phase 1 provides the frontend foundation and Global Components V2.1. Phase 2 adds the Rust API and owner authentication.
+Private single-owner workspace for HSI Motivational Perfumes. The application includes the frontend foundation, owner authentication, products, inventory, sales and PDF acknowledgments.
 
 ## Local setup
 
@@ -36,6 +36,8 @@ The development component workspace is at `/__preview`. Its shell navigation and
 ~~~powershell
 npm run typecheck
 npm run lint
+npm run test:unit
+npm run build
 ~~~
 
 Run these commands from `frontend`. From `backend`, run
@@ -60,5 +62,5 @@ Appearance defaults to Dark. Dark, Light and System preferences and the desktop 
 - [API contract](docs/API.md)
 - [Database setup](docs/DATABASE_SETUP.md)
 
-Run the guided setup against the authorized Supabase project before signing in. Inventory, sales, receipts, reporting and settings remain future phases.
+For an existing installation, follow the [Phase 3 migration and private Storage instructions](docs/DATABASE_SETUP.md#phase-3-owner-setup) before starting the backend. Reporting, dashboard analytics and settings remain future phases.
 

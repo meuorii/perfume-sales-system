@@ -97,3 +97,5 @@ Use visible labels, focus indicators, native controls or Base UI primitives, exp
 
 Run `npm run dev` from `frontend` and open `/__preview` to review the real components with isolated fixtures. The preview is excluded from production builds. Local preferences persist across themes without remounting the shell.
 
+Phase 3 extends C05.1 with a numeric formatter for count and currency metrics, C05.2 with average unit cost and margin, and C06.1 with server-managed filtering and pagination. Completed sales use the success status treatment. The product and sales workspaces reuse the existing dialogs, fields, selects and document reveal.
+

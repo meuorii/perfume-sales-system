@@ -36,3 +36,27 @@ Errors use {"error":{"code":"…","message":"…"}}. Optional fieldErrors may be
 | 500 | INTERNAL_ERROR for unexpected security operations |
 
 Health remains available when PostgreSQL is unavailable. Readiness returns 503 when its required checks fail. Authentication errors do not reveal whether the owner email exists. API responses are marked no-store.
+
+## Phase 3
+
+All routes below require the owner session. Mutations also require the exact Origin and `X-CSRF-Token`. Decimal amounts are strings in PHP. Dates in filters use Asia/Manila and timestamps are UTC. Pagination accepts `page` and `limit` (1–100).
+
+| Method | Path under /api/v1 | Purpose |
+| --- | --- | --- |
+| GET, POST | /products | Search and create products |
+| GET, PATCH | /products/{id} | Read and update product metadata using its version |
+| POST | /products/{id}/archive, /products/{id}/restore | Change archive status |
+| POST | /products/{id}/restock, /products/{id}/adjustments | Receive or adjust stock |
+| GET | /stock-movements, /inventory/summary | Movement history and inventory totals |
+| POST, GET, DELETE | /products/{id}/image | Upload raw image bytes with their MIME type, proxy read or remove |
+| GET, POST | /sales | Search or create a pending or completed sale |
+| GET, PATCH | /sales/{id} | Read or edit a pending sale |
+| POST | /sales/{id}/complete, /sales/{id}/cancel, /sales/{id}/void | Transition a sale |
+| GET | /sales/{id}/receipt, /sales/{id}/receipt.pdf | Receipt metadata and authenticated PDF |
+| POST | /storage/retry-cleanup | Retry eligible unreferenced image cleanup |
+
+Product search accepts `search`, `status` (active, archived, all) and `stock` (available, low, out). Movement filters include `product`, `kind`, `from` and `to`. Sales accept `search`, `status`, `payment`, `from` and `to`.
+
+Product creation takes `{key, product:{name,volumeMl,sellingPrice,lowThreshold}, initialStock,unitCost}`. Updates take `{version,product}`. Restock takes `{key,quantity,unitCost,notes}`; adjustment takes `{key,direction,reason,quantity,notes,unitCost}`. Keys are UUIDs. Adjustment direction is in or out. Reasons are physical_count, other, damaged or lost, with notes required for other.
+
+Sale creation takes `{key,complete,draft}`. A draft contains `items:[{productId,quantity}]`, `discount`, `paymentMethod` (cash, gcash, bank), `amountReceived` and `paymentReference`. A pending edit takes `{version,draft}`. Completion and void take `{key,amountReceived,reason}` with nullable optional values. Cancellation has no body. Retry identical requests with the same key. Conflicting key reuse and invalid transitions return 409, including `INSUFFICIENT_STOCK` when applicable. Validation errors return 422.

@@ -1,5 +1,29 @@
 # Guided Supabase setup
 
+## Phase 3 owner setup
+
+For an existing installation, back up the database and review the two new migrations in `backend/migrations`. In PowerShell, from the repository root, run the following only when authorized to apply them to the configured target.
+
+~~~powershell
+Set-Location backend
+cargo run --locked --bin migrate -- --apply
+~~~
+
+The command uses the administrative connection in `.env.migration`, applies SQLx migrations and reapplies the restricted runtime grants to the existing `hsi_app` role. It does not provision or rotate the owner. For a first installation use the guided `setup_database` command below.
+
+In the Supabase dashboard create a private bucket named `product-images`. Restrict allowed MIME types to JPEG, PNG and WebP and the file size to 5 MB. Keep the bucket private. Add the following placeholders to the private backend `.env` and replace them locally with the project URL and server-side secret key.
+
+~~~dotenv
+SUPABASE_STORAGE_URL=https://PROJECT_REF.supabase.co
+SUPABASE_STORAGE_KEY=SERVER_SECRET_KEY
+~~~
+
+The server key bypasses Storage policies and must stay on the backend. Never use a Vite-prefixed variable for it or commit it. The Rust API proxies authenticated image reads and validates and re-encodes uploads. The application queues unused objects for cleanup and retries hourly after a one-hour grace period. An authenticated, CSRF-protected `POST /api/v1/storage/retry-cleanup` also retries eligible entries. Review the queue and Storage dashboard if cleanup repeatedly fails. No bucket or key is created by the application.
+
+See Supabase's [private bucket access](https://supabase.com/docs/guides/storage/buckets/fundamentals) and [authenticated downloads](https://supabase.com/docs/guides/storage/serving/downloads).
+
+Start the backend with `cargo run --locked --bin hsi-backend` from `backend`. In a separate terminal run `npm run dev` from `frontend`. Verify product images, stock changes, sale transitions and PDF printing in the authorized environment.
+
 The setup utility uses the existing Supabase project and Session pooler. It requires Rust, Cargo and Git. PostgreSQL CLI tools and a local database are unnecessary.
 
 ## Run setup

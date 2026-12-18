@@ -13,7 +13,7 @@ No index cleanup, file deletion, commit or push was performed. Future implementa
 | --- | --- | --- |
 | 1 | Frontend Foundation & Global Design System | Implemented |
 | 2 | Backend Foundation & Authentication | Source implemented, setup pending |
-| 3 | Inventory, Sales & Receipts | Not started |
+| 3 | Inventory, Sales & Receipts | Source implemented; live setup and verification pending |
 | 4 | Dashboard, Expenses, Reports & Settings | Not started |
 | 5 | Integration, Quality & Security Review | Not started |
 
@@ -130,8 +130,19 @@ Local Rust formatting, all-target compilation and Clippy with warnings denied pa
 ### Phase 2
 Rust, Axum, Tokio and SQLx foundation, REST API, Supabase PostgreSQL, migrations and constraints, single-owner provisioning, Argon2id, server-side sessions, CSRF protection, CORS and secure cookies, protected frontend routes and real authentication integration.
 
-### Phase 3
-Product management and archiving, restocking and adjustments, stock movement history, weighted-average landed costing and supplier shipping allocation, reservations and prevention of negative stock, multi-product sales, discounts and delivery charges, cash/GCash/manual bank-transfer recording, pending/completed/cancelled/voided handling, atomic mutations, idempotency and duplicate prevention, historical price and cost snapshots, unique acknowledgment references, backend PDF acknowledgments, previews, downloads and reprinting. Avoid unsupported BIR invoice compliance claims.
+## Phase 3 — Products, inventory, sales and receipts
+
+Source includes product creation, editing, archive and restore, private image management, server-side catalog filters, stock receipts and adjustments, movement history and inventory summaries. Products with reservations cannot be archived. Available stock is on hand less reserved stock. Low stock means available stock is positive and at or below the threshold. A zero threshold therefore flags no positive stock as low.
+
+Costs use PostgreSQL NUMERIC and Rust Decimal. Incoming units use the weighted average of existing inventory value and incoming purchase value, rounded to eight decimal places using midpoint-away-from-zero. Payable values use two decimal places. Stock-out uses current average cost. A void restores units at the original sale cost and recalculates the weighted average against current stock.
+
+Pending sales reserve units and may be edited or cancelled. Completion consumes the reservation and deducts stock once. A pending sale retains its quoted selling prices until edited; editing refreshes the quote. Completion freezes current unit cost. Voiding requires a reason, preserves the receipt reference and excludes the sale from completed totals. Creation, completion and void requests use persisted idempotency keys.
+
+Receipts are backend-generated PDF sales acknowledgments using immutable sale snapshots and the bundled OFL-licensed Geist font. Voided receipts are marked. They support preview, download and browser printing. Payment methods are recorded manually without external payment processing.
+
+Migrations and runtime grants are prepared for owner execution. Private Storage requires the owner to configure the bucket and backend key. Live Supabase migrations, Storage operations, concurrency and visual verification remain pending. See [database setup](DATABASE_SETUP.md) and [API](API.md).
+
+Local verification passed Rust formatting, locked compilation, Clippy and database-independent tests, including PDF rendering, image validation, decimal calculations and unauthenticated route checks. Frontend typecheck, lint, unit tests and production build passed. ESLint reports advisory Fast Refresh and TanStack warnings, and Vite reports a large chunk. PostgreSQL lifecycle and concurrent reservation tests are opt-in and were not run. No live setup or database changes were performed.
 
 ### Phase 4
 Authoritative revenue, gross and net profit, cost of goods sold, operating expenses, inventory valuation, capital recovery, best-selling products, financial reports and date filtering. Owner account, business information and receipt settings. Avoid double counting inventory costs and operating expenses.

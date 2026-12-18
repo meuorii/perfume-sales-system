@@ -9,13 +9,13 @@ function isNumeric(meta: unknown) {
   return typeof meta === 'object' && meta !== null && 'numeric' in meta && meta.numeric === true;
 }
 
-export function UtilityTable<T>({ title, description, data, columns, search, onSearch, sorting, onSorting, toolbar, loading, error, pagination, onPagination, renderDetails }: {
+export function UtilityTable<T>({ title, description, data, columns, search, onSearch, sorting, onSorting, toolbar, loading, error, pagination, onPagination, renderDetails, server = false }: {
   title: string; description?: string; data: T[]; columns: ColumnDef<T, unknown>[]; search: string; onSearch: (s: string) => void;
   sorting: SortingState; onSorting: (s: SortingState) => void; toolbar?: ReactNode; loading?: boolean; error?: string;
-  pagination?: PaginationState; onPagination?: (s: PaginationState) => void; renderDetails?: (row: T) => ReactNode;
+  pagination?: PaginationState; onPagination?: (s: PaginationState) => void; renderDetails?: (row: T) => ReactNode; server?: boolean;
 }) {
   const [expanded, setExpanded] = useState<string | null>(null);
-  const table = useReactTable({ data, columns, state: { sorting, globalFilter: search, ...(pagination ? { pagination } : {}) },
+  const table = useReactTable({ data, columns, manualFiltering: server, manualSorting: server, state: { sorting: server ? [] : sorting, globalFilter: search, ...(pagination ? { pagination } : {}) },
     onSortingChange: updater => onSorting(typeof updater === 'function' ? updater(sorting) : updater),
     getCoreRowModel: getCoreRowModel(), getSortedRowModel: getSortedRowModel(), getFilteredRowModel: getFilteredRowModel(),
     onGlobalFilterChange: onSearch, getRowId: (_, index) => String(index),
@@ -27,7 +27,7 @@ export function UtilityTable<T>({ title, description, data, columns, search, onS
       error ? <EmptyState title="Unable to show table" description={error} error /> :
         <div className="table-scroll"><table><thead>{table.getHeaderGroups().map(group => <tr key={group.id}>{group.headers.map(header =>
           <th key={header.id} className={isNumeric(header.column.columnDef.meta) ? 'align-right' : ''} aria-sort={header.column.getIsSorted() === 'asc' ? 'ascending' : header.column.getIsSorted() === 'desc' ? 'descending' : undefined}>
-            {header.isPlaceholder ? null : header.column.getCanSort() ? <button onClick={header.column.getToggleSortingHandler()} className="sort-button">
+            {header.isPlaceholder ? null : !server && header.column.getCanSort() ? <button onClick={header.column.getToggleSortingHandler()} className="sort-button">
               {flexRender(header.column.columnDef.header, header.getContext())}
               {header.column.getIsSorted() === 'asc' ? <CaretUp size={15} /> : header.column.getIsSorted() === 'desc' ? <CaretDown size={15} /> : <CaretUpDown size={15} />}
             </button> : flexRender(header.column.columnDef.header, header.getContext())}

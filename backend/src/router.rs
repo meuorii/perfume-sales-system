@@ -1,4 +1,4 @@
-use crate::{app::AppState, auth::routes, health, middleware::security};
+use crate::{app::AppState, auth::routes, business, health, middleware::security};
 use axum::{
     Router,
     extract::DefaultBodyLimit,
@@ -14,7 +14,9 @@ pub fn application(state: AppState) -> Router {
     Router::new()
         .nest(
             "/api/v1",
-            health::router().merge(Router::new().nest("/auth", routes::router())),
+            health::router()
+                .merge(Router::new().nest("/auth", routes::router()))
+                .merge(business::router()),
         )
         .layer(DefaultBodyLimit::max(8 * 1024))
         .layer(middleware::from_fn_with_state(

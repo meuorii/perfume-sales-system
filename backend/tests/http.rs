@@ -79,6 +79,27 @@ async fn routes_without_database() {
         .await
         .unwrap();
     assert_eq!(missing.status(), StatusCode::UNAUTHORIZED);
+    for (method, path) in [
+        ("GET", "/api/v1/products"),
+        ("GET", "/api/v1/inventory/summary"),
+        ("GET", "/api/v1/sales"),
+        (
+            "GET",
+            "/api/v1/sales/00000000-0000-0000-0000-000000000001/receipt.pdf",
+        ),
+        ("POST", "/api/v1/products"),
+        (
+            "POST",
+            "/api/v1/products/00000000-0000-0000-0000-000000000001/image",
+        ),
+    ] {
+        let response = app
+            .clone()
+            .oneshot(request(method, path, Some("http://localhost:5173"), "{}"))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    }
     let forbidden = app
         .clone()
         .oneshot(request(

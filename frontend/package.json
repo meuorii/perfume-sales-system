@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b --pretty false",
     "lint": "eslint .",
+    "test:unit": "node --experimental-strip-types --test tests/business.test.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

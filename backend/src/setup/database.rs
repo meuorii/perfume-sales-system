@@ -556,6 +556,8 @@ pub async fn run() -> Result<()> {
     identity(&mut runtime_conn, "hsi_app").await?;
     sqlx::query("SELECT u.id, u.password_hash, u.credential_version, s.token_hash FROM hsi.users u LEFT JOIN hsi.sessions s ON s.user_id = u.id LIMIT 0")
         .execute(&mut runtime_conn).await.map_err(|_| "Runtime schema verification failed")?;
+    sqlx::query("SELECT p.id, m.id, s.id, i.product_id FROM hsi.products p CROSS JOIN hsi.stock_movements m CROSS JOIN hsi.sales s CROSS JOIN hsi.sale_items i LIMIT 0")
+        .execute(&mut runtime_conn).await.map_err(|_| "Runtime business schema verification failed")?;
     let mut updates: Vec<(&str, &str)> = vec![
         ("DATABASE_URL", &runtime_url),
         ("CSRF_SECRET", &csrf),
