@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import { Plus, Receipt, Wallet } from '@phosphor-icons/react';
 import { PageHeading } from '../../components/layout/AppShell';
+import { ViewportReveal } from '../../components/motion/patterns';
 import { Button, Field, PrecisionSelect, TextArea } from '../../components/ui/controls';
 import { Pagination, StatisticsCard } from '../../components/ui/content';
 import { PrecisionDialog, notify } from '../../components/ui/overlays';
@@ -91,14 +92,14 @@ export function Expenses() {
     <div className="insight-section"><PeriodControl state={state} /></div>
     {state.valid && <>
       <div className="insight-metrics expense-metrics">
-        <StatisticsCard label="Active expenses" icon={Wallet} value={query.data?Number(query.data.activeTotal):undefined} format={currencyNumber} loading={query.isPending} />
-        <StatisticsCard label="Expense count" icon={Receipt} value={query.data?.activeCount} loading={query.isPending} />
+        <StatisticsCard label="Active expenses" icon={Wallet} value={query.data?Number(query.data.activeTotal):undefined} format={currencyNumber} loading={query.isPending} spotlight />
+        <StatisticsCard label="Expense count" icon={Receipt} value={query.data?.activeCount} loading={query.isPending} spotlight />
       </div>
       <div className="business-toolbar"><Field label="Search description" value={search} onChange={e=>setSearch(e.target.value)} />
         <PrecisionSelect label="Category" value={category} onChange={setCategory} options={[{value:'all',label:'All categories'},...categories]} />
         <PrecisionSelect label="Status" value={status} onChange={setStatus} options={[{value:'all',label:'All statuses'},{value:'active',label:'Active'},{value:'voided',label:'Voided'}]} /></div>
-      <UtilityTable title="Expense history" data={query.data?.items??[]} columns={columns} search="" onSearch={()=>{}}
-        sorting={[]} onSorting={()=>{}} server hideSearch loading={query.isPending} error={query.isError?errorMessage(query.error):undefined} />
+      <ViewportReveal><UtilityTable title="Expense history" data={query.data?.items??[]} columns={columns} search="" onSearch={()=>{}}
+        sorting={[]} onSorting={()=>{}} server hideSearch loading={query.isPending} error={query.isError?errorMessage(query.error):undefined} /></ViewportReveal>
       {query.data && <Pagination page={page} total={Math.ceil(query.data.total/20)} onChange={n=>setPagination({key:filterKey,page:n})} />}
     </>}
     {editor && <ExpenseEditor expense={editor==='new'?undefined:editor} close={()=>setEditor(undefined)} />}

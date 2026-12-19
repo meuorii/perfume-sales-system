@@ -39,6 +39,7 @@
 .insight-metrics.expense-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
 .insight-chart-grid { display:grid; grid-template-columns:minmax(0,2fr) minmax(220px,1fr); gap:16px; align-items:stretch; }
 .insight-chart-grid > *, .settings-grid > * { min-width:0; }
+.insight-chart-grid > div > .business-panel { height:100%; }
 .insight-section { margin:24px 0; min-width:0; }
 .period-control { display:flex; align-items:end; gap:12px; flex-wrap:wrap; }
 .period-control .date-range { min-width:min(100%,250px); }

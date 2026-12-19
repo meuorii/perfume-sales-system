@@ -5,6 +5,7 @@ import type { ColumnDef } from '@tanstack/react-table';
 import { z } from 'zod';
 import { DownloadSimple } from '@phosphor-icons/react';
 import { PageHeading } from '../../components/layout/AppShell';
+import { ViewportReveal } from '../../components/motion/patterns';
 import { Button, PrecisionSelect } from '../../components/ui/controls';
 import { Pagination } from '../../components/ui/content';
 import { AnalyticsChart } from '../../components/ui/charts';
@@ -44,12 +45,12 @@ export function Reports() {
       <AnalyticsChart title="Financial performance" kind="bar" seriesLabels={['Revenue','COGS','Operating expenses']} formatValue={currencyNumber}
         loading={chart.isPending} error={chart.isError?errorMessage(chart.error):undefined}
         data={(chart.data??[]).map(b=>({label:b.label,primary:Number(b.revenue),secondary:Number(b.cogs),tertiary:Number(b.expenses)}))} />
-      <div className="insight-section">
+      <div className="insight-section"><ViewportReveal>
         <UtilityTable title="Product performance" description="Recognized sales, including archived products." data={products.data?.items??[]} columns={columns}
           search="" onSearch={()=>{}} sorting={[]} onSorting={()=>{}} server hideSearch loading={products.isPending}
           error={products.isError?errorMessage(products.error):undefined}
           toolbar={<PrecisionSelect label="Sort by" value={sort} onChange={v=>{setSort(v);setPage(1);}} options={[
-            {value:'units',label:'Units sold'},{value:'revenue',label:'Revenue'},{value:'cogs',label:'COGS'},{value:'profit',label:'Gross profit'},{value:'name',label:'Name'}]} />} />
+            {value:'units',label:'Units sold'},{value:'revenue',label:'Revenue'},{value:'cogs',label:'COGS'},{value:'profit',label:'Gross profit'},{value:'name',label:'Name'}]} />} /></ViewportReveal>
         {products.data && <Pagination page={page} total={Math.ceil(products.data.total/20)} onChange={setPage} />}
       </div>
       <div className="control-row"><Button variant="outline" disabled={exporting} onClick={()=>{void exportCsv('financial');}}><DownloadSimple size={18}/> Export financial CSV</Button>

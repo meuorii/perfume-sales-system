@@ -8,6 +8,7 @@ import { Pagination, StatisticsCard, StatusBadge, type Status } from '../../comp
 import { UtilityTable } from '../../components/ui/table';
 import { PrecisionDialog, notify } from '../../components/ui/overlays';
 import { PageHeading } from '../../components/layout/AppShell';
+import { ViewportReveal } from '../../components/motion/patterns';
 import { errorMessage } from '../auth/api';
 import { dateTime, detailSchema, manilaToday, money, queryString, request, salePageSchema, useBusinessMutation, useDebounced, type Sale, type SaleDetail } from '../business/api';
 import { ReceiptDialog } from '../receipts/ReceiptDialog';
@@ -105,9 +106,9 @@ export function Sales() {
       <Field label="From" type="date" value={from} onChange={e=>{setFrom(e.target.value);setPage(1);}} />
       <Field label="To" type="date" value={to} onChange={e=>{setTo(e.target.value);setPage(1);}} />
     </div>
-    <UtilityTable title="Sales history" description="Dates use Asia/Manila." data={query.data?.items??[]} columns={columns}
+    <ViewportReveal><UtilityTable title="Sales history" description="Dates use Asia/Manila." data={query.data?.items??[]} columns={columns}
       search={search} onSearch={v=>{setSearch(v);setPage(1);}} sorting={[]} onSorting={()=>{}} server loading={query.isPending}
-      error={query.isError?errorMessage(query.error):undefined} />
+      error={query.isError?errorMessage(query.error):undefined} /></ViewportReveal>
     {query.data && <Pagination page={page} total={Math.ceil(query.data.total/20)} onChange={setPage} />}
     {selected && <Details id={selected} close={closeDetails}
       edit={d=>{setSelected(undefined);setEntry(d);}} receipt={s=>{setSelected(undefined);setReceipt(s);}}

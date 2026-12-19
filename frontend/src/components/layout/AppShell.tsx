@@ -5,9 +5,9 @@ import { Link, useLocation } from 'react-router';
 import { Dialog } from '@base-ui/react/dialog';
 import { LayoutGroup, motion, useReducedMotion } from 'motion/react';
 import { SquaresFour, Package, ShoppingBag, Receipt, ChartBar, Gear, SidebarSimple, List, SignOut, X } from '@phosphor-icons/react';
-import { Wordmark } from '../../features/auth/SignIn';
+import { BrandLogo } from './BrandLogo';
 import { ThemeControl } from '../../app/theme';
-import { indicatorSpring, structuralSpring } from '../motion/patterns';
+import { HeadingReveal, indicatorSpring, structuralSpring } from '../motion/patterns';
 import { Button, Tip } from '../ui/controls';
 
 const navigation = [
@@ -43,7 +43,7 @@ function Sidebar({ collapsed, onToggle, onSignOut, signingOut }: { collapsed: bo
   const reduced = useReducedMotion();
   return <motion.aside className={'sidebar' + (collapsed ? ' collapsed' : '')} initial={false}
     animate={{ width: collapsed ? 64 : 240 }} transition={reduced ? { duration: 0 } : structuralSpring}>
-    <div className="sidebar-brand"><Wordmark /></div>
+    <div className="sidebar-brand"><BrandLogo /></div>
     <SidebarLinks collapsed={collapsed} />
     <div className="sidebar-bottom">
       {onSignOut ? <Tip label="Sign out"><button className="nav-link" onClick={onSignOut} disabled={signingOut} aria-label="Sign out">
@@ -83,7 +83,7 @@ export function AppShell({ title, children, onSignOut, signingOut }: { title: st
       </div>
     </div>
     <Dialog.Portal><Dialog.Backdrop className="dialog-backdrop" /><Dialog.Popup className="drawer-popup">
-      <div className="drawer-heading"><Wordmark /><Dialog.Title className="sr-only">Workspace navigation</Dialog.Title>
+      <div className="drawer-heading"><BrandLogo /><Dialog.Title className="sr-only">Workspace navigation</Dialog.Title>
         <Dialog.Close render={<Button size="icon" variant="ghost" aria-label="Close navigation" />}><X size={20} /></Dialog.Close>
       </div>
       <Dialog.Description className="sr-only">Workspace navigation</Dialog.Description>
@@ -94,7 +94,7 @@ export function AppShell({ title, children, onSignOut, signingOut }: { title: st
   </Dialog.Root>;
 }
 export function PageHeading({ title, description }: { title: string; description?: string }) {
-  return <div className="page-heading"><h1>{title}</h1>{description && <p className="muted">{description}</p>}</div>;
+  return <div className="page-heading"><HeadingReveal><h1>{title}</h1></HeadingReveal>{description && <p className="muted">{description}</p>}</div>;
 }
 export function PageSection({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
   return <section className="page-section"><div className="section-heading"><h2>{title}</h2>{description && <p className="muted">{description}</p>}</div>{children}</section>;

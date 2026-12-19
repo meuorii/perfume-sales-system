@@ -9,6 +9,7 @@ import { ArrowRight, EnvelopeSimple, LockKey } from '@phosphor-icons/react';
 import { Button, Field, PasswordField } from '../../components/ui/controls';
 import { HeadingReveal } from '../../components/motion/patterns';
 import { ThemeControl } from '../../app/theme';
+import { BrandLogo } from '../../components/layout/BrandLogo';
 
 // Floating path geometry adapted from Hirael Login 03.
 // MIT · Mohammad Shehadeh · https://hirael.com/blocks/auth/login-03
@@ -23,9 +24,6 @@ function FloatingPaths() {
       })}
     </svg>)}
   </div>;
-}
-export function Wordmark() {
-  return <span className="wordmark" aria-label="HSI">hsi<span>.</span></span>;
 }
 const loginSchema = z.object({
   email: z.string().trim().email('Enter a valid email address.').max(254),
@@ -44,7 +42,7 @@ export function SignIn() {
   return <main className="auth-layout">
     <aside className="auth-visual">
       <FloatingPaths />
-      <div className="auth-brand"><Wordmark /></div>
+      <div className="auth-brand"><BrandLogo /></div>
       <div className="auth-story">
         <div className="story-rule" />
         <HeadingReveal><h1>Your business.<br />In focus.</h1></HeadingReveal>
@@ -54,7 +52,7 @@ export function SignIn() {
     <section className="auth-main" aria-label="Sign in">
       <div className="auth-tools"><ThemeControl /></div>
       <div className="auth-form-wrap">
-        <div className="mobile-brand"><Wordmark /></div>
+        <div className="mobile-brand"><BrandLogo /></div>
         <div className="auth-heading"><HeadingReveal blur><h1>Welcome back.</h1></HeadingReveal>
           <p>Sign in to your workspace.</p>
         </div>

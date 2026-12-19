@@ -25,7 +25,7 @@ export function StatisticsCard({ label, value, icon: Icon, support, trend, spark
 }) {
   const card = useRef<HTMLDivElement>(null);
   function point(e: PointerEvent<HTMLDivElement>) {
-    if (!spotlight || !matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)').matches) return;
+    if (!spotlight || loading || e.pointerType !== 'mouse' || !matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)').matches) return;
     const rect = e.currentTarget.getBoundingClientRect();
     card.current?.style.setProperty('--pointer-x', (e.clientX - rect.left) + 'px');
     card.current?.style.setProperty('--pointer-y', (e.clientY - rect.top) + 'px');
@@ -34,7 +34,7 @@ export function StatisticsCard({ label, value, icon: Icon, support, trend, spark
   const min = sparkline?.length ? Math.min(...sparkline) : 0;
   const max = sparkline?.length ? Math.max(...sparkline) : 0;
   const points = sparkline?.map((n, i) => (i / Math.max(1, sparkline.length - 1) * 100) + ',' + (28 - (n - min) / (max - min || 1) * 24)).join(' ');
-  return <div ref={card} onPointerMove={point} className={'content-card stats-card' + (spotlight ? ' spotlight' : '')}>
+  return <div ref={card} onPointerMove={point} className={'content-card stats-card' + (spotlight && !loading ? ' spotlight lift' : '')}>
     <div className="stats-top"><span className="context-icon"><Icon size={24} weight="duotone" aria-hidden /></span>
       {trend && <span className="muted">{trend}</span>}</div>
     <ContentState loading={Boolean(loading)} placeholder={<div className="stats-loading" aria-label="Loading metric" role="status"><Skeleton className="sk-line" /><Skeleton className="sk-value" /></div>}>
