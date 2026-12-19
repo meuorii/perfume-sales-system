@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Package, Stack, WarningCircle, Plus, ClockCounterClockwise, PencilSimple, Archive, ArrowUUpLeft, ArrowLineDown, SlidersHorizontal } from '@phosphor-icons/react';
+import { Package, Stack, WarningCircle, Plus, ClockCounterClockwise, PencilSimple, Archive, ArrowUUpLeft, ArrowLineDown, SlidersHorizontal, Trash } from '@phosphor-icons/react';
 import { Button, Field, PrecisionSelect, TextArea } from '../../components/ui/controls';
 import { EmptyState, Pagination, ProductCard, StatisticsCard } from '../../components/ui/content';
 import { PrecisionDialog, notify } from '../../components/ui/overlays';
@@ -128,12 +128,14 @@ function StockDialog({ product: p, mode, close }: { product: Product; mode: 'res
   </PrecisionDialog>;
 }
 
-type DialogMode = 'manage' | 'edit' | 'restock' | 'adjust' | 'archive' | 'restore';
+type DialogMode = 'manage' | 'edit' | 'restock' | 'adjust' | 'archive' | 'restore' | 'delete';
 export function Products() {
   const [search, setSearch] = useState(''); const debounced = useDebounced(search);
   const [status, setStatus] = useState('active'); const [stock, setStock] = useState('all'); const [page, setPage] = useState(1);
   const [history, setHistory] = useState<string | null>(null);
   const [selected, setSelected] = useState<Product>(); const [mode, setMode] = useState<DialogMode | 'create'>();
+  const [deleteError, setDeleteError] = useState('');
+  const [deleteConflict, setDeleteConflict] = useState<'history' | 'reservations'>();
   const mutation = useBusinessMutation();
   const list = useQuery({ queryKey: ['business','products',debounced,status,stock,page], queryFn: ({signal}) =>
     request('/products' + queryString({ search: debounced, status, stock, page }) + (status === 'all' ? '&status=all' : ''), pageSchema(productSchema), {signal}) });
@@ -143,6 +145,21 @@ export function Products() {
     try { await mutation.mutateAsync({path:'/products/' + selected.id + '/' + mode});
       notify('success', mode === 'archive' ? 'Product archived' : 'Product restored'); setMode(undefined);
     } catch (e) { notify('error',errorMessage(e)); }
+  }
+  async function deleteProduct() {
+    if (!selected || mutation.isPending) return;
+    setDeleteError('');
+    const lastOnPage = list.data?.items.length === 1;
+    try {
+      await mutation.mutateAsync({ path: '/products/' + selected.id, method: 'DELETE' });
+      if (lastOnPage && page > 1) setPage(page - 1);
+      setMode(undefined); setSelected(undefined);
+      notify('success', 'Product deleted');
+    } catch (e) {
+      if (e instanceof ApiFailure && e.code === 'PRODUCT_HAS_HISTORY') setDeleteConflict('history');
+      else if (e instanceof ApiFailure && e.code === 'PRODUCT_HAS_RESERVATIONS') setDeleteConflict('reservations');
+      else setDeleteError(errorMessage(e));
+    }
   }
   if (history !== null) return <StockHistory initialProduct={history} onBack={() => setHistory(null)} />;
   return <>
@@ -177,7 +194,19 @@ export function Products() {
         <Button variant="outline" onClick={() => {setHistory(selected.id);setMode(undefined);}}><ClockCounterClockwise size={18} /> Stock history</Button>
         <Button variant="outline" onClick={() => setMode(selected.archivedAt ? 'restore' : 'archive')}>
           {selected.archivedAt ? <ArrowUUpLeft size={18} /> : <Archive size={18} />}{selected.archivedAt ? 'Restore product' : 'Archive product'}</Button>
+        <Button variant="ghost" onClick={() => {setDeleteError('');setDeleteConflict(selected.reserved > 0 ? 'reservations' : undefined);setMode('delete');}}><Trash size={18} /> Delete product</Button>
       </div></PrecisionDialog>}
+    {selected && mode === 'delete' && <PrecisionDialog open destructive
+      onOpenChange={v => {if (!v && !mutation.isPending) setMode('manage');}}
+      title={deleteConflict ? 'Cannot delete product' : 'Delete ' + selected.name + ' permanently?'}
+      description={deleteConflict === 'reservations' ? 'Resolve the pending sale before archiving or deleting this product.'
+        : deleteConflict === 'history' ? 'This product is linked to a sale. Archive it to hide it from active inventory while preserving sales records.'
+        : 'This will permanently remove the product, its current stock, inventory-only history and product image. This action cannot be undone.'}
+      actions={<><Button variant="outline" disabled={mutation.isPending} onClick={() => setMode('manage')}>Cancel</Button>
+        {deleteConflict === 'history' && !selected.archivedAt && <Button onClick={() => setMode('archive')}>Archive product</Button>}
+        {!deleteConflict && <Button variant="destructive" state={mutation.isPending ? 'loading' : 'idle'} onClick={() => {void deleteProduct();}}>Delete product</Button>}</>}>
+      {deleteError && <p className="field-error" role="alert">{deleteError}</p>}
+    </PrecisionDialog>}
     {selected && (mode === 'archive' || mode === 'restore') && <PrecisionDialog open onOpenChange={v => {if (!v) setMode(undefined);}}
       title={mode === 'archive' ? 'Archive product?' : 'Restore product?'} description={selected.name + (mode === 'archive' ? ' will be hidden from active inventory. History is preserved. Pending reservations must be resolved first.' : ' will return to active inventory.')}
       actions={<><Button variant="outline" onClick={() => setMode('manage')}>Cancel</Button><Button state={mutation.isPending ? 'loading' : 'idle'} onClick={() => { void archive(); }}>Confirm</Button></>} />}

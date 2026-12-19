@@ -9,10 +9,10 @@ function isNumeric(meta: unknown) {
   return typeof meta === 'object' && meta !== null && 'numeric' in meta && meta.numeric === true;
 }
 
-export function UtilityTable<T>({ title, description, data, columns, search, onSearch, sorting, onSorting, toolbar, loading, error, pagination, onPagination, renderDetails, server = false }: {
+export function UtilityTable<T>({ title, description, data, columns, search, onSearch, sorting, onSorting, toolbar, loading, error, pagination, onPagination, renderDetails, server = false, hideSearch = false }: {
   title: string; description?: string; data: T[]; columns: ColumnDef<T, unknown>[]; search: string; onSearch: (s: string) => void;
   sorting: SortingState; onSorting: (s: SortingState) => void; toolbar?: ReactNode; loading?: boolean; error?: string;
-  pagination?: PaginationState; onPagination?: (s: PaginationState) => void; renderDetails?: (row: T) => ReactNode; server?: boolean;
+  pagination?: PaginationState; onPagination?: (s: PaginationState) => void; renderDetails?: (row: T) => ReactNode; server?: boolean; hideSearch?: boolean;
 }) {
   const [expanded, setExpanded] = useState<string | null>(null);
   const table = useReactTable({ data, columns, manualFiltering: server, manualSorting: server, state: { sorting: server ? [] : sorting, globalFilter: search, ...(pagination ? { pagination } : {}) },
@@ -22,7 +22,7 @@ export function UtilityTable<T>({ title, description, data, columns, search, onS
     ...(pagination && onPagination ? { getPaginationRowModel: getPaginationRowModel(), onPaginationChange: (updater: PaginationState | ((s: PaginationState) => PaginationState)) => onPagination(typeof updater === 'function' ? updater(pagination) : updater) } : {}) });
   return <section className="content-card table-card">
     <div className="table-toolbar"><div><h3>{title}</h3>{description && <p className="help">{description}</p>}</div>
-      <Field label="Search table" placeholder="Search" prefix={<MagnifyingGlass size={18} />} value={search} onChange={e => onSearch(e.target.value)} />{toolbar}</div>
+      {!hideSearch && <Field label="Search table" placeholder="Search" prefix={<MagnifyingGlass size={18} />} value={search} onChange={e => onSearch(e.target.value)} />}{toolbar}</div>
     {loading ? <div className="table-loading" role="status" aria-label="Loading table"><Skeleton className="sk-line" /><Skeleton className="sk-line" /></div> :
       error ? <EmptyState title="Unable to show table" description={error} error /> :
         <div className="table-scroll"><table><thead>{table.getHeaderGroups().map(group => <tr key={group.id}>{group.headers.map(header =>

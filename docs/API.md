@@ -60,3 +60,32 @@ Product search accepts `search`, `status` (active, archived, all) and `stock` (a
 Product creation takes `{key, product:{name,volumeMl,sellingPrice}, initialStock,unitCost}`. Updates take `{version,product}`. The inventory summary returns `activeProducts`, `availableStock`, `outOfStock` and `inventoryValue`. Available stock is on-hand stock minus reservations. Active products are available when this is positive and out of stock when it is zero. Archived products retain their archived status and are excluded from the summary. Restock takes `{key,quantity,unitCost,notes}`; adjustment takes `{key,direction,reason,quantity,notes,unitCost}`. Keys are UUIDs. Adjustment direction is in or out. Reasons are physical_count, other, damaged or lost, with notes required for other.
 
 Sale creation takes `{key,complete,draft}`. A draft contains `items:[{productId,quantity}]`, `discount`, `paymentMethod` (cash, gcash, bank), `amountReceived` and `paymentReference`. A pending edit takes `{version,draft}`. Completion and void take `{key,amountReceived,reason}` with nullable optional values. Cancellation has no body. Retry identical requests with the same key. Conflicting key reuse and invalid transitions return 409, including `INSUFFICIENT_STOCK` when applicable. Validation errors return 422.
+
+
+## Phase 4
+
+All endpoints require the owner session. Mutations also require the trusted Origin and session CSRF token. Monetary values are decimal strings. Periods use inclusive `from` and `to` dates in Asia/Manila, with an exclusive next-day boundary internally. The maximum range is 3,660 days. Paginated endpoints accept `page` and `limit`.
+
+| Method | Path under /api/v1 | Purpose |
+| --- | --- | --- |
+| GET | /dashboard/summary | Revenue, COGS, profit, expenses, sales count, current available stock and recorded purchase spend |
+| GET | /dashboard/revenue | Daily buckets, or monthly for ranges over 90 days |
+| GET | /dashboard/best-sellers | Five products ranked by units sold |
+| GET | /dashboard/recent-sales | Five recent sales in the selected creation-date range |
+| GET, POST | /expenses | Filter history or create with an idempotency key |
+| GET, PATCH | /expenses/{id} | Read or edit an active expense with its version |
+| POST | /expenses/{id}/void | Void with version and reason |
+| GET | /reports/financial, /reports/products, /reports/inventory | Financial summary, paginated product performance and current inventory |
+| GET | /reports/financial.csv, /reports/products.csv | Download period CSV exports |
+| GET, PATCH | /settings/business, /settings/receipts | Read or update versioned business and receipt settings |
+
+Expense filters include `search`, `category`, `status`, `from` and `to`. Create takes `{key,expense:{description,category,amount,expenseDate,notes}}`; edit takes `{version,expense}`; void takes `{version,reason}`. Categories are packaging, marketing, supplies, transportation and other. Voided records remain in history and are excluded from totals. Product report sorting accepts `units`, `revenue`, `cogs`, `profit` or `name`. CSV text cells are escaped against spreadsheet formula interpretation. Product exports are limited to 10,000 rows.
+
+Recognized revenue is the completed sale total after discounts. COGS uses historical unit costs and quantities. Product revenue is allocated proportionally in cents with deterministic largest-remainder distribution. Voids are excluded from current recognized totals for the original completion period. Inventory includes archived and reserved on-hand stock and reports completeness. Receipt display settings are snapshotted on completion. Account password changes use the existing authentication endpoint and invalidate the current session.
+
+
+## Permanent product deletion
+
+`DELETE /api/v1/products/{id}` requires an owner session, trusted Origin and CSRF token. Success returns `{"ok":true}`. Products with any sale item, including pending, cancelled, completed and voided sales, or sale-related movements and other protected references return 409 `PRODUCT_HAS_HISTORY`. Active reservations return 409 `PRODUCT_HAS_RESERVATIONS`; resolve the pending sale first. Missing products return 404.
+
+Eligible products may have stock, opening, restock and adjustment history. The transaction locks the product, removes inventory-only movements and the product, and queues its image for existing Storage cleanup. Opening and restock purchase amounts and original timestamps are retained in a minimal accounting table. Financial purchase expenditure continues to include these amounts in their original periods. Sales, COGS and expenses remain unchanged. Deleted inventory movements disappear from stock history.

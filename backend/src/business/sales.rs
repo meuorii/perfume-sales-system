@@ -250,7 +250,7 @@ async fn finish(tx: &mut Tx<'_>, sale: &Sale, received: Option<Decimal>) -> Resu
             .map_err(db)?;
     }
     let receipt = format!("R-{}", sale.id.simple().to_string().to_uppercase());
-    sqlx::query("UPDATE hsi.sales SET status='completed',receipt_reference=$2,completed_at=now(),amount_received=$3,change_amount=$4,version=version+1 WHERE id=$1")
+    sqlx::query("UPDATE hsi.sales SET status='completed',receipt_reference=$2,completed_at=now(),receipt_snapshot=(SELECT jsonb_build_object('businessName',coalesce(receipt_name,business_name),'contactNumber',CASE WHEN receipt_show_contacts THEN contact_number END,'contactEmail',CASE WHEN receipt_show_contacts THEN contact_email END,'address',CASE WHEN receipt_show_contacts THEN business_address END,'footer',receipt_footer,'legacy',false) FROM hsi.business_settings WHERE singleton),amount_received=$3,change_amount=$4,version=version+1 WHERE id=$1")
  .bind(sale.id).bind(receipt).bind(received).bind(change).execute(&mut **tx).await.map_err(db)?;
     event(tx, sale.id, "completed", None).await
 }

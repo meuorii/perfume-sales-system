@@ -14,7 +14,7 @@ No index cleanup, file deletion, commit or push was performed. Future implementa
 | 1 | Frontend Foundation & Global Design System | Implemented |
 | 2 | Backend Foundation & Authentication | Source implemented, setup pending |
 | 3 | Inventory, Sales & Receipts | Source implemented; live setup and verification pending |
-| 4 | Dashboard, Expenses, Reports & Settings | Not started |
+| 4 | Dashboard, Expenses, Reports & Settings | Source implemented; live verification pending |
 | 5 | Integration, Quality & Security Review | Not started |
 
 ## Phase 1
@@ -125,6 +125,20 @@ No live Supabase connection, migration, password change, grant or owner provisio
 
 Local Rust formatting, all-target compilation and Clippy with warnings denied passed. Twelve database-independent tests passed, including SCRAM derivation, private-value validation and pooler URL validation. The PostgreSQL lifecycle test remains ignored until a disposable local database is explicitly configured. Live setup and Supavisor compatibility remain unverified.
 
+## Phase 4 — Dashboard, expenses, reports and settings
+
+The dashboard uses authenticated financial summaries, revenue buckets, ranked historical sales and recent sale links. Expenses support creation, editing, filtering and reasoned voids. Reports provide period financial and product performance views, current inventory valuation and CSV exports. Settings persist business and receipt preferences, use the existing password-change flow and retain local appearance preferences.
+
+The new migration is `20261218000400_financial_workspace.sql`. It adds expenses and singleton settings and preserves receipt presentation snapshots for new completed sales. Existing receipts use the migration’s legacy fallback. The runtime grants are updated through the migration command.
+
+Financial totals recognize completed sales by completion date in Asia/Manila. Pending, cancelled and voided sales are excluded from current totals. COGS uses historical unit costs; gross profit is revenue less COGS and net profit deducts active operating expenses. Product revenue allocates each discounted sale proportionally to line subtotals in cents, distributing residual cents by largest remainder and then product ID. Inventory value uses current on-hand stock and average cost, including archived stock and reservations. Missing costs mark valuation incomplete. Recorded opening and restock purchase costs are shown separately from operating expenses. Capital recovery percentage remains unavailable without recorded initial capital.
+
+Live migrations, database lifecycle checks and visual owner verification remain pending. No live database operations were performed during implementation.
+
+Local verification passed Rust formatting, locked compilation and all-target Clippy with warnings denied. The library and binary harnesses passed 27 tests. Two HTTP tests passed through a temporary local harness using a lazy pool. The full `cargo test --locked` invocation encountered Windows access denial when replacing the application executable, so the harnesses were run separately. The opt-in PostgreSQL lifecycle and financial reconciliation test was not run.
+
+Frontend typecheck, lint, six unit tests and production build passed. Lint reports eight existing advisory warnings and Vite reports a chunk above 500 kB. Browser and responsive visual verification remain pending.
+
 ## Preserved future scope
 
 ### Phase 2
@@ -152,8 +166,14 @@ Rust formatting, locked compilation, Clippy and tests passed (25 passed, two dat
 
 M04 adds an editorial C05.2 variant for the inventory card. Frontend typecheck, lint, unit tests and build passed. Lint retains eight existing warnings and Vite reports a large chunk. The browser preview timed out, leaving visual theme and responsive verification pending.
 
-### Phase 4
-Authoritative revenue, gross and net profit, cost of goods sold, operating expenses, inventory valuation, capital recovery, best-selling products, financial reports and date filtering. Owner account, business information and receipt settings. Avoid double counting inventory costs and operating expenses.
-
 ### Phase 5
 Integration, security, accessibility, responsive, financial accuracy and data integrity reviews, animation audit, development fixture isolation and deployment preparation.
+
+
+## Permanent product deletion
+
+Unused products may be deleted with their inventory-only movements, including opening stock, restocks and adjustments. Sale references, reservations and protected movements block deletion. The transaction preserves opening and restock purchase amounts and timestamps in `hsi.deleted_product_purchases`, queues image cleanup and removes the product. Reports sum retained purchases alongside current movements. Revenue, COGS and expenses remain unchanged.
+
+The new migration `20261218000500_product_deletion_accounting.sql` provides the accounting table and a narrowly scoped security-definer deletion function. Runtime grants allow function execution and accounting reads. Direct product deletion is revoked. See [database setup](DATABASE_SETUP.md) for the owner-run command.
+
+Rust formatting, locked compilation, all-target Clippy and `cargo test --locked` passed. The database lifecycle tests remain ignored pending an explicitly designated disposable database. Frontend typecheck, lint, six unit tests and build passed with eight existing lint warnings and a Vite bundle-size warning. No live migration or Storage operation was performed.

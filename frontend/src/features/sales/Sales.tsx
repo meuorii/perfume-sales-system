@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import { Plus, Receipt, Clock, ShoppingBag } from '@phosphor-icons/react';
@@ -74,7 +75,10 @@ export function Sales() {
   const [search,setSearch]=useState('');const term=useDebounced(search);
   const [status,setStatus]=useState('all');const [payment,setPayment]=useState('all');
   const [from,setFrom]=useState(monthStart);const [to,setTo]=useState(manilaToday);const [page,setPage]=useState(1);
-  const [entry,setEntry]=useState<SaleDetail | 'new'>();const [selected,setSelected]=useState<string>();
+  const [params,setParams]=useSearchParams();
+  const [entry,setEntry]=useState<SaleDetail | 'new'>();
+  const [selected,setSelected]=useState<string|undefined>(()=>{const id=params.get('detail');return id&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)?id:undefined;});
+  function closeDetails(){setSelected(undefined);if(params.has('detail')){params.delete('detail');setParams(params,{replace:true});}}
   const [receipt,setReceipt]=useState<Sale>();const [action,setAction]=useState<{type:'complete'|'cancel'|'void';sale:Sale}>();
   const query=useQuery({queryKey:['business','sales',term,status,payment,from,to,page],queryFn:({signal})=>
     request('/sales'+queryString({search:term,status,payment,from,to,page}),salePageSchema,{signal})});
@@ -105,7 +109,7 @@ export function Sales() {
       search={search} onSearch={v=>{setSearch(v);setPage(1);}} sorting={[]} onSorting={()=>{}} server loading={query.isPending}
       error={query.isError?errorMessage(query.error):undefined} />
     {query.data && <Pagination page={page} total={Math.ceil(query.data.total/20)} onChange={setPage} />}
-    {selected && <Details id={selected} close={()=>setSelected(undefined)}
+    {selected && <Details id={selected} close={closeDetails}
       edit={d=>{setSelected(undefined);setEntry(d);}} receipt={s=>{setSelected(undefined);setReceipt(s);}}
       action={(type,sale)=>{setSelected(undefined);setAction({type,sale});}} />}
     {receipt && <ReceiptDialog sale={receipt} close={()=>setReceipt(undefined)} />}

@@ -66,6 +66,20 @@ impl ApiError {
             "The record changed or this action is no longer available. Refresh and try again.",
         )
     }
+    pub fn product_has_history() -> Self {
+        Self::new(
+            StatusCode::CONFLICT,
+            "PRODUCT_HAS_HISTORY",
+            "This product is linked to a sale or another protected record.",
+        )
+    }
+    pub fn product_has_reservations() -> Self {
+        Self::new(
+            StatusCode::CONFLICT,
+            "PRODUCT_HAS_RESERVATIONS",
+            "Resolve the pending sale before archiving or deleting this product.",
+        )
+    }
     pub fn insufficient_stock() -> Self {
         Self::new(
             StatusCode::CONFLICT,

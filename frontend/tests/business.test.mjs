@@ -3,6 +3,35 @@ import assert from 'node:assert/strict';
 import { cents } from '../src/features/business/amounts.ts';
 import { formSchema } from '../src/features/products/validation.ts';
 import { stockStatus } from '../src/features/products/stockStatus.ts';
+import { presetPeriod, validPeriod } from '../src/features/insights/period.ts';
+import { expenseFormSchema, voidReasonSchema } from '../src/features/insights/expenseValidation.ts';
+import { businessForm, receiptForm, passwordForm } from '../src/features/insights/settingsValidation.ts';
+
+test('business, receipt and password settings validation', () => {
+  const business={businessName:' HSI ',contactNumber:'',contactEmail:'owner@example.com',businessAddress:''};
+  assert.equal(businessForm.parse(business).businessName,'HSI');
+  assert.equal(businessForm.safeParse({...business,contactEmail:'invalid'}).success,false);
+  assert.equal(receiptForm.safeParse({receiptName:'',receiptShowContacts:false,receiptFooter:'x'.repeat(501)}).success,false);
+  const password={currentPassword:'current',newPassword:'a long new password',confirmation:'a long new password'};
+  assert.equal(passwordForm.safeParse(password).success,true);
+  assert.equal(passwordForm.safeParse({...password,confirmation:'different'}).success,false);
+});
+
+test('calendar presets and inclusive date validation', () => {
+  assert.deepEqual(presetPeriod('month','2024-02-15'),{from:'2024-02-01',to:'2024-02-29'});
+  assert.deepEqual(presetPeriod('week','2026-12-18'),{from:'2026-12-14',to:'2026-12-20'});
+  assert.equal(validPeriod({from:'2026-02-30',to:'2026-03-01'}),false);
+  assert.equal(validPeriod({from:'2026-12-18',to:'2026-12-17'}),false);
+});
+
+test('expense form and void reason validation', () => {
+  const expense={description:' Packaging ',category:'packaging',amount:'12.34',expenseDate:'2026-12-18',notes:''};
+  assert.equal(expenseFormSchema.parse(expense).description,'Packaging');
+  for(const amount of ['0','-1','1.234','1000000001']) assert.equal(expenseFormSchema.safeParse({...expense,amount}).success,false);
+  assert.equal(expenseFormSchema.safeParse({...expense,category:'shipping'}).success,false);
+  assert.equal(voidReasonSchema.safeParse('  ').success,false);
+  assert.equal(voidReasonSchema.parse(' Duplicate '),'Duplicate');
+});
 
 test('currency parsing uses integer cents and rejects invalid precision', () => {
   assert.equal(cents('12.34'), 1234);

@@ -1,5 +1,6 @@
 use super::common::ApiPath;
 use super::sales::{self, Detail};
+use super::settings::Snapshot;
 use crate::{app::AppState, error::ApiError, middleware::authentication::Authenticated};
 use axum::{
     Json,
@@ -16,6 +17,7 @@ use uuid::Uuid;
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Receipt {
+    pub display: Snapshot,
     pub reference: String,
     pub sale_reference: String,
     pub status: String,
@@ -38,12 +40,13 @@ pub struct ReceiptItem {
     pub unit_price: Decimal,
     pub subtotal: Decimal,
 }
-fn receipt(d: Detail) -> Result<Receipt, ApiError> {
+fn receipt(d: Detail, display: Snapshot) -> Result<Receipt, ApiError> {
     let s = d.sale;
     if !matches!(s.status.as_str(), "completed" | "voided") {
         return Err(super::common::conflict());
     }
     Ok(Receipt {
+        display,
         reference: s.receipt_reference.ok_or_else(ApiError::internal)?,
         sale_reference: s.reference,
         status: s.status,
@@ -73,7 +76,21 @@ pub async fn metadata(
     State(s): State<AppState>,
     ApiPath(id): ApiPath<Uuid>,
 ) -> Result<Json<Receipt>, ApiError> {
-    Ok(Json(receipt(sales::read(&s.0.pool, id).await?)?))
+    Ok(Json(load(&s.0.pool, id).await?))
+}
+async fn load(pool: &sqlx::PgPool, id: Uuid) -> Result<Receipt, ApiError> {
+    let detail = sales::read(pool, id).await?;
+    let snapshot: Option<String> =
+        sqlx::query_scalar("SELECT receipt_snapshot::text FROM hsi.sales WHERE id=$1")
+            .bind(id)
+            .fetch_one(pool)
+            .await
+            .map_err(super::common::db)?;
+    receipt(
+        detail,
+        serde_json::from_str(&snapshot.ok_or_else(super::common::conflict)?)
+            .map_err(|_| ApiError::internal())?,
+    )
 }
 fn render(r: Receipt) -> Result<Vec<u8>, ApiError> {
     let font = || {
@@ -100,6 +117,19 @@ fn render(r: Receipt) -> Result<Vec<u8>, ApiError> {
         elements::Paragraph::new("Sales Acknowledgment")
             .styled(style::Style::new().with_font_size(16)),
     );
+    if !r.display.legacy {
+        doc.push(elements::Paragraph::new(r.display.business_name.clone()));
+    }
+    for value in [
+        &r.display.contact_number,
+        &r.display.contact_email,
+        &r.display.address,
+    ]
+    .into_iter()
+    .flatten()
+    {
+        doc.push(elements::Paragraph::new(value.clone()));
+    }
     doc.push(elements::Break::new(1));
     if r.status == "voided" {
         doc.push(elements::Paragraph::new("VOIDED").styled(style::Style::new().bold()));
@@ -136,6 +166,10 @@ fn render(r: Receipt) -> Result<Vec<u8>, ApiError> {
     if let Some(v) = r.payment_reference {
         doc.push(elements::Paragraph::new(format!("Payment reference: {v}")));
     }
+    if let Some(footer) = r.display.footer {
+        doc.push(elements::Break::new(1));
+        doc.push(elements::Paragraph::new(footer));
+    }
     let mut out = Vec::new();
     doc.render(&mut out).map_err(|_| ApiError::internal())?;
     Ok(out)
@@ -145,7 +179,7 @@ pub async fn pdf(
     State(s): State<AppState>,
     ApiPath(id): ApiPath<Uuid>,
 ) -> Result<Response, ApiError> {
-    let r = receipt(sales::read(&s.0.pool, id).await?)?;
+    let r = load(&s.0.pool, id).await?;
     let bytes = tokio::task::spawn_blocking(move || render(r))
         .await
         .map_err(|_| ApiError::internal())??;
@@ -169,6 +203,14 @@ mod tests {
     #[test]
     fn renders_unicode_receipt() {
         let r = Receipt {
+            display: Snapshot {
+                business_name: "HSI".into(),
+                contact_number: None,
+                contact_email: None,
+                address: None,
+                footer: None,
+                legacy: false,
+            },
             reference: "R-test".into(),
             sale_reference: "S-test".into(),
             status: "voided".into(),

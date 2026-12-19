@@ -1,8 +1,12 @@
 import { useLocation } from 'react-router';
-import { AppShell, PageHeading } from '../../components/layout/AppShell';
+import { AppShell } from '../../components/layout/AppShell';
 import { EmptyState } from '../../components/ui/content';
 import { Products } from '../products/Products';
 import { Sales } from '../sales/Sales';
+import { Dashboard } from '../insights/Dashboard';
+import { Expenses } from '../insights/Expenses';
+import { Reports } from '../insights/Reports';
+import { Settings } from '../insights/Settings';
 
 const titles: Record<string, string> = {
   dashboard: 'Dashboard', inventory: 'Products & Inventory', sales: 'Sales',
@@ -16,10 +20,7 @@ export function Workspace({ onSignOut, signingOut, error }: {
   const title = titles[id] ?? 'Workspace';
   return <AppShell title={title} onSignOut={onSignOut} signingOut={signingOut}>
     {error && <p className="auth-notice" role="alert">{error}</p>}
-    {id === 'inventory' ? <Products /> : id === 'sales' ? <Sales /> : <>
-      <PageHeading title={title} description={id === 'dashboard' ? 'Your private HSI workspace.' : undefined} />
-      <div className="preview-return"><EmptyState title={id === 'dashboard' ? 'Workspace ready' : 'Coming in a later phase'}
-        description={id === 'dashboard' ? 'Your owner session is active.' : 'This section will be available when its functionality is connected.'} /></div>
-    </>}
+    {id === 'inventory' ? <Products /> : id === 'sales' ? <Sales /> : id === 'dashboard' ? <Dashboard /> :
+      id === 'expenses' ? <Expenses /> : id === 'reports' ? <Reports /> : id === 'settings' ? <Settings /> : <EmptyState title="Workspace unavailable" description="Choose a workspace from the navigation." />}
   </AppShell>;
 }

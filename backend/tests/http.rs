@@ -83,11 +83,23 @@ async fn routes_without_database() {
         ("GET", "/api/v1/products"),
         ("GET", "/api/v1/inventory/summary"),
         ("GET", "/api/v1/sales"),
+        ("GET", "/api/v1/dashboard/summary"),
+        ("GET", "/api/v1/dashboard/revenue"),
+        ("GET", "/api/v1/reports/financial.csv"),
+        ("GET", "/api/v1/reports/products.csv"),
+        ("GET", "/api/v1/expenses"),
+        ("GET", "/api/v1/settings/business"),
+        ("POST", "/api/v1/expenses"),
+        ("PATCH", "/api/v1/settings/receipts"),
         (
             "GET",
             "/api/v1/sales/00000000-0000-0000-0000-000000000001/receipt.pdf",
         ),
         ("POST", "/api/v1/products"),
+        (
+            "DELETE",
+            "/api/v1/products/00000000-0000-0000-0000-000000000001",
+        ),
         (
             "POST",
             "/api/v1/products/00000000-0000-0000-0000-000000000001/image",
@@ -111,6 +123,17 @@ async fn routes_without_database() {
         .await
         .unwrap();
     assert_eq!(forbidden.status(), StatusCode::FORBIDDEN);
+    let delete_without_origin = app
+        .clone()
+        .oneshot(request(
+            "DELETE",
+            "/api/v1/products/00000000-0000-0000-0000-000000000001",
+            None,
+            "",
+        ))
+        .await
+        .unwrap();
+    assert_eq!(delete_without_origin.status(), StatusCode::FORBIDDEN);
     let malformed = app
         .clone()
         .oneshot(request(

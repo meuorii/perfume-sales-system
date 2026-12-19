@@ -1,8 +1,11 @@
 pub mod common;
+pub mod expenses;
+pub mod financial;
 pub mod inventory;
 pub mod products;
 pub mod receipts;
 pub mod sales;
+pub mod settings;
 pub mod storage;
 
 use crate::app::AppState;
@@ -13,10 +16,35 @@ use axum::{
 
 pub fn router() -> Router<AppState> {
     Router::new()
+        .route("/dashboard/summary", get(financial::summary))
+        .route("/dashboard/revenue", get(financial::revenue))
+        .route("/dashboard/best-sellers", get(financial::best_sellers))
+        .route("/dashboard/recent-sales", get(financial::recent_sales))
+        .route("/reports/financial", get(financial::summary))
+        .route("/reports/products", get(financial::products))
+        .route("/reports/inventory", get(financial::inventory))
+        .route("/reports/financial.csv", get(financial::financial_csv))
+        .route("/reports/products.csv", get(financial::products_csv))
+        .route("/expenses", get(expenses::list).post(expenses::create))
+        .route(
+            "/expenses/{id}",
+            get(expenses::detail).patch(expenses::update),
+        )
+        .route("/expenses/{id}/void", post(expenses::void_expense))
+        .route(
+            "/settings/business",
+            get(settings::business).patch(settings::update_business),
+        )
+        .route(
+            "/settings/receipts",
+            get(settings::receipts).patch(settings::update_receipts),
+        )
         .route("/products", get(products::list).post(products::create))
         .route(
             "/products/{id}",
-            get(products::detail).patch(products::update),
+            get(products::detail)
+                .patch(products::update)
+                .delete(products::delete),
         )
         .route("/products/{id}/archive", post(products::archive))
         .route("/products/{id}/restore", post(products::restore))

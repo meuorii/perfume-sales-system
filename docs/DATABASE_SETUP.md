@@ -99,3 +99,27 @@ cargo run --locked --bin migrate -- --apply
 ~~~
 
 The migration removes the obsolete low-stock column with RESTRICT. If external objects depend on it, review those dependencies before retrying. Previously applied migrations remain unchanged.
+
+
+## Phase 4 owner setup
+
+Stop the backend, back up important data and review the configured administrative database target before applying the migration. From `backend`, run
+
+~~~powershell
+cargo run --locked --bin migrate -- --apply
+~~~
+
+This applies the versioned financial workspace migration and restricted runtime grants using the existing administrative configuration. Start the backend in that directory with `cargo run --locked --bin hsi-backend`. From the project root, start the frontend with `Set-Location frontend` followed by `npm run dev`.
+
+Sign in and verify dashboard totals and date ranges, expense creation/editing/voiding, report totals and CSV downloads, and business/receipt settings. Check that an existing receipt retains its presentation and that a newly completed sale uses the updated settings. Verify password changes only when prepared to sign in again. The migration and live checks require owner authorization.
+
+
+## Product deletion setup
+
+Review and back up the configured target, then run from `backend` with the administrative environment configured.
+
+~~~powershell
+cargo run --locked --bin migrate -- --apply
+~~~
+
+Migration `20261218000500_product_deletion_accounting.sql` adds the purchase accounting record and restricted deletion function. The grants workflow permits execution of that function and reading retained purchase totals, and revokes direct product DELETE. Restart the backend after applying. Owner authorization is required.

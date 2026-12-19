@@ -60,6 +60,8 @@ The sign-in split follows Hirael Login 03 with the original path geometry adapte
 
 Use controlled props for values and states. Base UI owns select and dialog semantics and focus. The table accepts supplied columns and data, optional controlled pagination and detail rendering. Cards and charts consume supplied values. No business calculations are performed.
 
+C09.1 accepts named chart series and an optional third bar series for financial reporting. Its entrance animation respects reduced motion and does not replay on background data refresh. C06.1 can hide its search field when a page supplies its own filters.
+
 Supporting controls include status indicators, segmented controls, quantity, date ranges, pagination, progress, skeletons, empty/error states and tooltips. Shell and page composition live in `components/layout/`.
 
 ## Motion

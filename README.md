@@ -1,6 +1,6 @@
 # HSI
 
-Private single-owner workspace for HSI Motivational Perfumes. The application includes the frontend foundation, owner authentication, products, inventory, sales and PDF acknowledgments.
+Private single-owner workspace for HSI Motivational Perfumes. The application includes the frontend foundation, owner authentication, products, inventory, sales, PDF acknowledgments, financial dashboards, expenses, reports and settings.
 
 ## Local setup
 
@@ -62,5 +62,5 @@ Appearance defaults to Dark. Dark, Light and System preferences and the desktop 
 - [API contract](docs/API.md)
 - [Database setup](docs/DATABASE_SETUP.md)
 
-For an existing installation, follow the [Phase 3 migration and private Storage instructions](docs/DATABASE_SETUP.md#phase-3-owner-setup) before starting the backend. Reporting, dashboard analytics and settings remain future phases.
+For an existing installation, follow the [Phase 3 migration and private Storage instructions](docs/DATABASE_SETUP.md#phase-3-owner-setup) before starting the backend. For Phase 4, stop the backend, back up your data, review the configured target and run the [Phase 4 migration instructions](docs/DATABASE_SETUP.md#phase-4-owner-setup).
 

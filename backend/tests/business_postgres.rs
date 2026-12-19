@@ -1,21 +1,30 @@
 //! Opt-in only. Uses a fresh disposable local database and leaves records for inspection.
 use axum::{Json, extract::State};
+use axum::{
+    body::Body,
+    http::{Request, StatusCode},
+};
 use hsi_backend::{
     administration,
     app::AppState,
-    auth::repository::Owner,
+    auth::{
+        repository::{self, Owner},
+        session,
+    },
     business::{
-        common::{ApiJson, ApiPath},
-        inventory, products, sales,
+        common::{ApiJson, ApiPath, ApiQuery},
+        expenses, financial, inventory, products, receipts, sales, settings,
     },
     config::{Config, DatabaseConfig},
     middleware::authentication::Authenticated,
+    router::application,
 };
 use sqlx::{
     ConnectOptions, Connection, PgConnection,
     postgres::{PgConnectOptions, PgPoolOptions, PgSslMode},
 };
 use std::{str::FromStr, time::Duration};
+use tower::ServiceExt;
 use url::Url;
 use uuid::Uuid;
 use zeroize::Zeroizing;
@@ -225,6 +234,110 @@ async fn inventory_and_sale_lifecycle() {
         .expect("retry failed")
         .0;
     assert_eq!(completed.sale.id, retry.sale.id);
+    let today = chrono::Utc::now()
+        .with_timezone(&chrono::FixedOffset::east_opt(8 * 3600).unwrap())
+        .date_naive();
+    let range = || financial::RangeQuery {
+        from: Some(today),
+        to: Some(today),
+        ..Default::default()
+    };
+    let expense_input = || expenses::Input {
+        description: "Packaging".into(),
+        category: "packaging".into(),
+        amount: "50.00".into(),
+        expense_date: today,
+        notes: None,
+    };
+    let expense = expenses::create(
+        owner(),
+        State(state.clone()),
+        ApiJson(expenses::Create {
+            key: Uuid::new_v4(),
+            expense: expense_input(),
+        }),
+    )
+    .await
+    .map_err(|_| ())
+    .expect("expense creation failed")
+    .0;
+    let summary = financial::summary(owner(), State(state.clone()), ApiQuery(range()))
+        .await
+        .map_err(|_| ())
+        .expect("financial summary failed")
+        .0;
+    assert_eq!(summary.revenue, rust_decimal::Decimal::from(400));
+    assert_eq!(summary.cogs, rust_decimal::Decimal::from(80));
+    assert_eq!(summary.net_profit, rust_decimal::Decimal::from(270));
+    let mut changed = expense_input();
+    changed.amount = "60".into();
+    let updated = expenses::update(
+        owner(),
+        State(state.clone()),
+        ApiPath(expense.id),
+        ApiJson(expenses::Update {
+            version: expense.version,
+            expense: changed,
+        }),
+    )
+    .await
+    .map_err(|_| ())
+    .expect("expense update failed")
+    .0;
+    let void_request = || expenses::Void {
+        version: updated.version,
+        reason: "Duplicate".into(),
+    };
+    let _ = expenses::void_expense(
+        owner(),
+        State(state.clone()),
+        ApiPath(expense.id),
+        ApiJson(void_request()),
+    )
+    .await
+    .map_err(|_| ())
+    .expect("expense void failed");
+    assert!(
+        expenses::void_expense(
+            owner(),
+            State(state.clone()),
+            ApiPath(expense.id),
+            ApiJson(void_request())
+        )
+        .await
+        .is_err()
+    );
+    let summary = financial::summary(owner(), State(state.clone()), ApiQuery(range()))
+        .await
+        .map_err(|_| ())
+        .expect("financial summary failed")
+        .0;
+    assert_eq!(summary.operating_expenses, rust_decimal::Decimal::ZERO);
+    let config = settings::business(owner(), State(state.clone()))
+        .await
+        .map_err(|_| ())
+        .expect("settings failed")
+        .0;
+    let _ = settings::update_business(
+        owner(),
+        State(state.clone()),
+        ApiJson(settings::BusinessInput {
+            business_name: "Updated business".into(),
+            contact_number: None,
+            contact_email: None,
+            business_address: None,
+            version: config.version,
+        }),
+    )
+    .await
+    .map_err(|_| ())
+    .expect("settings update failed");
+    let receipt = receipts::metadata(owner(), State(state.clone()), ApiPath(completed.sale.id))
+        .await
+        .map_err(|_| ())
+        .expect("receipt failed")
+        .0;
+    assert_eq!(receipt.display.business_name, "HSI Motivational Perfumes");
     assert_eq!(
         completed.sale.receipt_reference,
         retry.sale.receipt_reference
@@ -299,9 +412,331 @@ async fn inventory_and_sale_lifecycle() {
         ),
         (0, 0, 0)
     );
-    let _ = products::restore(owner(), State(state), ApiPath(id))
+    let _ = products::restore(owner(), State(state.clone()), ApiPath(id))
         .await
         .map_err(|_| ())
         .expect("restore failed");
+    let second = products::create(
+        owner(),
+        State(state.clone()),
+        ApiJson(products::CreateProduct {
+            key: Uuid::new_v4(),
+            product: products::ProductInput {
+                name: "Second perfume".into(),
+                volume_ml: 50,
+                selling_price: "100".into(),
+            },
+            initial_stock: 1,
+            unit_cost: Some("30".into()),
+        }),
+    )
+    .await
+    .map_err(|_| ())
+    .expect("second product failed")
+    .0;
+    let _ = sales::create(
+        owner(),
+        State(state.clone()),
+        ApiJson(sales::Create {
+            key: Uuid::new_v4(),
+            complete: true,
+            draft: sales::Draft {
+                items: vec![
+                    sales::Line {
+                        product_id: id,
+                        quantity: 1,
+                    },
+                    sales::Line {
+                        product_id: second.id,
+                        quantity: 1,
+                    },
+                ],
+                discount: "0.01".into(),
+                payment_method: "cash".into(),
+                amount_received: Some("1000".into()),
+                payment_reference: None,
+            },
+        }),
+    )
+    .await
+    .map_err(|_| ())
+    .expect("discounted sale failed");
+    let report = financial::products(owner(), State(state.clone()), ApiQuery(range()))
+        .await
+        .map_err(|_| ())
+        .expect("product report failed")
+        .0;
+    let report = serde_json::to_value(report).unwrap();
+    let mut allocated = rust_decimal::Decimal::ZERO;
+    for row in report["items"].as_array().unwrap() {
+        allocated += row["revenue"]
+            .as_str()
+            .unwrap()
+            .parse::<rust_decimal::Decimal>()
+            .unwrap();
+    }
+    assert_eq!(
+        allocated,
+        "199.99".parse::<rust_decimal::Decimal>().unwrap()
+    );
+    let summary = financial::summary(owner(), State(state.clone()), ApiQuery(range()))
+        .await
+        .map_err(|_| ())
+        .expect("financial summary failed")
+        .0;
+    assert_eq!(summary.revenue, allocated);
+    assert!(summary.net_profit > rust_decimal::Decimal::ZERO);
+    // All fixtures below are confined to this explicitly disposable database.
+    let create_unused = || products::CreateProduct {
+        key: Uuid::new_v4(),
+        product: products::ProductInput {
+            name: "Unused".into(),
+            volume_ml: 50,
+            selling_price: "100".into(),
+        },
+        initial_stock: 0,
+        unit_cost: None,
+    };
+    let unused = products::create(owner(), State(state.clone()), ApiJson(create_unused()))
+        .await
+        .map_err(|_| ())
+        .expect("unused product failed")
+        .0;
+    let shared = products::create(owner(), State(state.clone()), ApiJson(create_unused()))
+        .await
+        .map_err(|_| ())
+        .expect("shared product failed")
+        .0;
+    let image = format!("{}.png", Uuid::new_v4());
+    sqlx::query("UPDATE hsi.products SET image_key=$1 WHERE id IN ($2,$3)")
+        .bind(&image)
+        .bind(unused.id)
+        .bind(shared.id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let _ = products::delete(owner(), State(state.clone()), ApiPath(unused.id))
+        .await
+        .map_err(|_| ())
+        .expect("unused deletion failed");
+    let queued: bool =
+        sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM hsi.storage_cleanup WHERE object_key=$1)")
+            .bind(&image)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert!(queued);
+    assert_eq!(
+        products::find(&pool, shared.id)
+            .await
+            .unwrap()
+            .image_key
+            .as_deref(),
+        Some(image.as_str())
+    );
+    let stocked = products::create(
+        owner(),
+        State(state.clone()),
+        ApiJson(products::CreateProduct {
+            key: Uuid::new_v4(),
+            product: products::ProductInput {
+                name: "Opening stock".into(),
+                volume_ml: 50,
+                selling_price: "100".into(),
+            },
+            initial_stock: 3,
+            unit_cost: Some("20".into()),
+        }),
+    )
+    .await
+    .map_err(|_| ())
+    .expect("stocked product failed")
+    .0;
+    let before = financial::summary(owner(), State(state.clone()), ApiQuery(range()))
+        .await
+        .map_err(|_| ())
+        .unwrap()
+        .0
+        .purchase_spend;
+    let _ = products::delete(owner(), State(state.clone()), ApiPath(stocked.id))
+        .await
+        .map_err(|_| ())
+        .expect("stocked deletion failed");
+    let after = financial::summary(owner(), State(state.clone()), ApiQuery(range()))
+        .await
+        .map_err(|_| ())
+        .unwrap()
+        .0
+        .purchase_spend;
+    assert_eq!(before, after);
+    for kind in ["opening", "restock", "adjustment_in", "adjustment_out"] {
+        let item = products::create(owner(), State(state.clone()), ApiJson(create_unused()))
+            .await
+            .map_err(|_| ())
+            .expect("history product failed")
+            .0;
+        let movement_id = Uuid::new_v4();
+        let outgoing = kind == "adjustment_out";
+        sqlx::query("INSERT INTO hsi.stock_movements(id,product_id,product_name,kind,quantity,previous_stock,new_stock,unit_cost,value,reason,valuation) VALUES($1,$2,'Fixture',$3,$4,$5,$6,1,1,'Fixture',$7)")
+            .bind(movement_id).bind(item.id).bind(kind).bind(if outgoing {-1} else {1})
+            .bind(if outgoing {1} else {0}).bind(if outgoing {0} else {1})
+            .bind(if matches!(kind,"opening" | "restock") {"purchase_cost"} else {"current_average"})
+            .execute(&pool).await.unwrap();
+        let before = financial::summary(owner(), State(state.clone()), ApiQuery(range()))
+            .await
+            .map_err(|_| ())
+            .unwrap()
+            .0
+            .purchase_spend;
+        let _ = products::delete(owner(), State(state.clone()), ApiPath(item.id))
+            .await
+            .map_err(|_| ())
+            .expect("inventory deletion failed");
+        let after = financial::summary(owner(), State(state.clone()), ApiQuery(range()))
+            .await
+            .map_err(|_| ())
+            .unwrap()
+            .0
+            .purchase_spend;
+        assert_eq!(before, after);
+        let remains: bool =
+            sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM hsi.stock_movements WHERE id=$1)")
+                .bind(movement_id)
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert!(!remains);
+    }
+    sqlx::query("UPDATE hsi.products SET stock=1,reserved=1,average_cost=1 WHERE id=$1")
+        .bind(shared.id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        products::delete(owner(), State(state.clone()), ApiPath(shared.id))
+            .await
+            .err()
+            .unwrap()
+            .code,
+        "PRODUCT_HAS_RESERVATIONS"
+    );
+    let referenced = products::create(owner(), State(state.clone()), ApiJson(create_unused()))
+        .await
+        .map_err(|_| ())
+        .expect("referenced product failed")
+        .0;
+    let sale_id = Uuid::new_v4();
+    sqlx::query("INSERT INTO hsi.sales(id,reference,status,subtotal,discount,total,payment_method) VALUES($1,$2,'pending',1,0,1,'cash')")
+        .bind(sale_id).bind(sale_id.to_string()).execute(&pool).await.unwrap();
+    sqlx::query("INSERT INTO hsi.sale_items(sale_id,product_id,product_name,volume_ml,quantity,unit_price,unit_cost,subtotal) VALUES($1,$2,'Snapshot',50,1,1,0,1)")
+        .bind(sale_id).bind(referenced.id).execute(&pool).await.unwrap();
+    for status in ["pending", "cancelled", "completed", "voided"] {
+        sqlx::query("UPDATE hsi.sales SET status=$2,completed_at=CASE WHEN $2 IN ('completed','voided') THEN now() ELSE NULL END,receipt_reference=CASE WHEN $2 IN ('completed','voided') THEN reference ELSE NULL END,voided_at=CASE WHEN $2='voided' THEN now() ELSE NULL END,void_reason=CASE WHEN $2='voided' THEN 'Fixture' ELSE NULL END WHERE id=$1")
+            .bind(sale_id).bind(status).execute(&pool).await.unwrap();
+        assert_eq!(
+            products::delete(owner(), State(state.clone()), ApiPath(referenced.id))
+                .await
+                .err()
+                .unwrap()
+                .code,
+            "PRODUCT_HAS_HISTORY"
+        );
+    }
+    let movement_only = products::create(owner(), State(state.clone()), ApiJson(create_unused()))
+        .await
+        .map_err(|_| ())
+        .unwrap()
+        .0;
+    sqlx::query("INSERT INTO hsi.stock_movements(id,product_id,product_name,kind,quantity,previous_stock,new_stock,unit_cost,value,reason,valuation,sale_id) VALUES($1,$2,'Fixture','sale',-1,1,0,1,1,'Fixture','current_average',$3)")
+        .bind(Uuid::new_v4()).bind(movement_only.id).bind(sale_id).execute(&pool).await.unwrap();
+    assert_eq!(
+        products::delete(owner(), State(state.clone()), ApiPath(movement_only.id))
+            .await
+            .err()
+            .unwrap()
+            .code,
+        "PRODUCT_HAS_HISTORY"
+    );
+    // A foreign-key failure after movement removal rolls back the entire operation.
+    let protected = products::create(owner(), State(state.clone()), ApiJson(create_unused()))
+        .await
+        .map_err(|_| ())
+        .unwrap()
+        .0;
+    sqlx::query("INSERT INTO hsi.stock_movements(id,product_id,product_name,kind,quantity,previous_stock,new_stock,unit_cost,value,reason,valuation) VALUES($1,$2,'Fixture','opening',1,0,1,1,1,'Fixture','purchase_cost')")
+        .bind(Uuid::new_v4()).bind(protected.id).execute(&pool).await.unwrap();
+    sqlx::query(
+        "CREATE TABLE hsi.test_protected_product(product_id uuid REFERENCES hsi.products(id))",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query("INSERT INTO hsi.test_protected_product VALUES($1)")
+        .bind(protected.id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        products::delete(owner(), State(state.clone()), ApiPath(protected.id))
+            .await
+            .err()
+            .unwrap()
+            .code,
+        "PRODUCT_HAS_HISTORY"
+    );
+    let intact: bool =
+        sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM hsi.stock_movements WHERE product_id=$1)")
+            .bind(protected.id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert!(intact);
+    let (deletion, sale) = tokio::join!(
+        products::delete(owner(), State(state.clone()), ApiPath(id)),
+        sales::create(
+            owner(),
+            State(state.clone()),
+            ApiJson(sales::Create {
+                key: Uuid::new_v4(),
+                draft: draft(id, 1),
+                complete: true,
+            })
+        ),
+    );
+    assert_eq!(deletion.err().unwrap().code, "PRODUCT_HAS_HISTORY");
+    assert!(sale.is_ok());
+    // An authenticated DELETE without a CSRF token must be rejected before the handler.
+    repository::insert_owner(&pool, "owner@example.com", "test-fixture")
+        .await
+        .unwrap();
+    let user_id: Uuid = sqlx::query_scalar("SELECT id FROM hsi.users")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let token = session::new_token();
+    let mut conn = pool.acquire().await.unwrap();
+    repository::insert_session(
+        &mut conn,
+        Uuid::new_v4(),
+        user_id,
+        &session::token_hash(&token),
+        chrono::Utc::now() + chrono::Duration::hours(1),
+    )
+    .await
+    .unwrap();
+    drop(conn);
+    let response = application(state.clone())
+        .oneshot(
+            Request::builder()
+                .method("DELETE")
+                .uri(format!("/api/v1/products/{}", shared.id))
+                .header("origin", "http://localhost:5173")
+                .header("cookie", format!("hsi_session={token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::FORBIDDEN);
     pool.close().await;
 }

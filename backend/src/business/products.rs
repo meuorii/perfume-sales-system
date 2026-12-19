@@ -140,6 +140,49 @@ pub async fn detail(
 ) -> Result<Json<Product>, ApiError> {
     Ok(Json(find(&s.0.pool, id).await?))
 }
+fn deletion_blocked(reserved: i32, protected: bool) -> bool {
+    reserved != 0 || protected
+}
+pub async fn delete(
+    _: Authenticated,
+    State(s): State<AppState>,
+    ApiPath(id): ApiPath<Uuid>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let mut tx = s.0.pool.begin().await.map_err(db)?;
+    // Sale and inventory operations take this same row lock. Foreign keys also
+    // protect against dependent inserts from other transactions.
+    let product = lock(&mut tx, id).await?;
+    let protected: bool = sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM hsi.sale_items WHERE product_id=$1)
+             OR EXISTS(SELECT 1 FROM hsi.stock_movements WHERE product_id=$1
+                 AND (kind NOT IN ('opening','restock','adjustment_in','adjustment_out') OR sale_id IS NOT NULL))",
+    )
+    .bind(id)
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(db)?;
+    if product.reserved != 0 {
+        return Err(ApiError::product_has_reservations());
+    }
+    if deletion_blocked(product.reserved, protected) {
+        return Err(ApiError::product_has_history());
+    }
+    // The restricted function preserves purchase totals, removes eligible
+    // movements and queues the image within this same transaction.
+    if let Err(error) = sqlx::query("SELECT hsi.delete_unused_product($1)")
+        .bind(id)
+        .execute(&mut *tx)
+        .await
+    {
+        // Additional foreign keys may exist in a deployed schema.
+        if error.as_database_error().and_then(|e| e.code()).as_deref() == Some("23503") {
+            return Err(ApiError::product_has_history());
+        }
+        return Err(db(error));
+    }
+    tx.commit().await.map_err(db)?;
+    Ok(Json(serde_json::json!({"ok": true})))
+}
 pub async fn create(
     _: Authenticated,
     State(s): State<AppState>,
@@ -207,7 +250,10 @@ pub async fn update(
 async fn set_archive(s: AppState, id: Uuid, archive: bool) -> Result<Json<Product>, ApiError> {
     let mut tx = s.0.pool.begin().await.map_err(db)?;
     let p = lock(&mut tx, id).await?;
-    if (p.archived_at.is_some()) == archive || (archive && p.reserved > 0) {
+    if archive && p.reserved > 0 {
+        return Err(ApiError::product_has_reservations());
+    }
+    if (p.archived_at.is_some()) == archive {
         return Err(conflict());
     }
     sqlx::query("UPDATE hsi.products SET archived_at=CASE WHEN $2 THEN now() ELSE NULL END,version=version+1,updated_at=now() WHERE id=$1")
@@ -232,6 +278,12 @@ pub async fn restore(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn deletion_requires_no_stock_reservations_or_references() {
+        assert!(!deletion_blocked(0, false));
+        assert!(deletion_blocked(1, false));
+        assert!(deletion_blocked(0, true));
+    }
     #[test]
     fn accepts_create_and_edit_without_threshold() {
         let product = serde_json::json!({"name":"Rose","volumeMl":50,"sellingPrice":"100"});

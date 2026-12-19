@@ -28,7 +28,7 @@ pub async fn grant_runtime(conn: &mut PgConnection) -> AdminResult<()> {
     let verified: bool = sqlx::query_scalar(
         "SELECT
          NOT EXISTS (
-           SELECT 1 FROM unnest(ARRAY['products','stock_movements','operation_keys','storage_cleanup','sales','sale_items','sale_events']) t
+           SELECT 1 FROM unnest(ARRAY['products','stock_movements','operation_keys','storage_cleanup','sales','sale_items','sale_events','expenses']) t
            WHERE NOT COALESCE(has_table_privilege('hsi_app', to_regclass('hsi.' || t), 'SELECT'), false)
               OR NOT COALESCE(has_table_privilege('hsi_app', to_regclass('hsi.' || t), 'INSERT'), false)
          )
@@ -38,7 +38,12 @@ pub async fn grant_runtime(conn: &mut PgConnection) -> AdminResult<()> {
               OR has_any_column_privilege('hsi_app', to_regclass('hsi.' || t), 'UPDATE')
          )
          AND NOT COALESCE(has_table_privilege('hsi_app', 'hsi.products', 'DELETE,TRUNCATE,REFERENCES,TRIGGER'), true)
+         AND COALESCE(has_function_privilege('hsi_app', 'hsi.delete_unused_product(uuid)', 'EXECUTE'), false)
+         AND COALESCE(has_table_privilege('hsi_app', 'hsi.deleted_product_purchases', 'SELECT'), false)
          AND NOT COALESCE(has_table_privilege('hsi_app', 'hsi.sales', 'DELETE,TRUNCATE,REFERENCES,TRIGGER'), true)
+         AND COALESCE(has_table_privilege('hsi_app', 'hsi.business_settings', 'SELECT'), false)
+         AND COALESCE(has_column_privilege('hsi_app', 'hsi.business_settings', 'business_name', 'UPDATE'), false)
+         AND COALESCE(has_column_privilege('hsi_app', 'hsi.sales', 'receipt_snapshot', 'UPDATE'), false)
          AND COALESCE(has_column_privilege('hsi_app', 'hsi.products', 'reserved', 'UPDATE'), false)
          AND COALESCE(has_column_privilege('hsi_app', 'hsi.sales', 'status', 'UPDATE'), false)
          AND COALESCE(has_column_privilege('hsi_app', 'hsi.sale_items', 'unit_cost', 'UPDATE'), false)

@@ -53,3 +53,8 @@ export async function signOut(csrfToken: string): Promise<void> {
 export function errorMessage(error: unknown): string {
   return error instanceof ApiFailure ? error.message : 'The request could not be completed. Please try again.';
 }
+
+export async function changePassword(csrfToken:string,currentPassword:string,newPassword:string):Promise<void> {
+  await request('/change-password',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':csrfToken},
+    body:JSON.stringify({currentPassword,newPassword})});
+}
