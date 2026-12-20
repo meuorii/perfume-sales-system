@@ -8,8 +8,6 @@ use axum::{
     http::{HeaderValue, header},
     response::{IntoResponse, Response},
 };
-use genpdf::Element as _;
-use genpdf::{elements, fonts, style};
 use rust_decimal::Decimal;
 use serde::Serialize;
 use uuid::Uuid;
@@ -93,86 +91,7 @@ async fn load(pool: &sqlx::PgPool, id: Uuid) -> Result<Receipt, ApiError> {
     )
 }
 fn render(r: Receipt) -> Result<Vec<u8>, ApiError> {
-    let font = || {
-        fonts::FontData::new(
-            include_bytes!("../../assets/fonts/Geist-Regular.ttf").to_vec(),
-            None,
-        )
-        .map_err(|_| ApiError::internal())
-    };
-    let family = fonts::FontFamily {
-        regular: font()?,
-        bold: font()?,
-        italic: font()?,
-        bold_italic: font()?,
-    };
-    let mut doc = genpdf::Document::new(family);
-    doc.set_title("HSI Sales Acknowledgment");
-    doc.set_line_spacing(1.2);
-    let mut page = genpdf::SimplePageDecorator::new();
-    page.set_margins(18);
-    doc.set_page_decorator(page);
-    doc.push(elements::Paragraph::new("hsi.").styled(style::Style::new().with_font_size(24)));
-    doc.push(
-        elements::Paragraph::new("Sales Acknowledgment")
-            .styled(style::Style::new().with_font_size(16)),
-    );
-    if !r.display.legacy {
-        doc.push(elements::Paragraph::new(r.display.business_name.clone()));
-    }
-    for value in [
-        &r.display.contact_number,
-        &r.display.contact_email,
-        &r.display.address,
-    ]
-    .into_iter()
-    .flatten()
-    {
-        doc.push(elements::Paragraph::new(value.clone()));
-    }
-    doc.push(elements::Break::new(1));
-    if r.status == "voided" {
-        doc.push(elements::Paragraph::new("VOIDED").styled(style::Style::new().bold()));
-    }
-    doc.push(elements::Paragraph::new(format!(
-        "Receipt: {}\nSale: {}\nDate: {} (Manila)",
-        r.reference,
-        r.sale_reference,
-        (r.completed_at + chrono::Duration::hours(8)).format("%Y-%m-%d %H:%M")
-    )));
-    doc.push(elements::Break::new(1));
-    for i in r.items {
-        doc.push(elements::Paragraph::new(format!(
-            "{} · {} mL",
-            i.name, i.volume_ml
-        )));
-        doc.push(elements::Paragraph::new(format!(
-            "{} × ₱{:.2} = ₱{:.2}",
-            i.quantity, i.unit_price, i.subtotal
-        )));
-        doc.push(elements::Break::new(0.5));
-    }
-    doc.push(elements::Break::new(1));
-    doc.push(elements::Paragraph::new(format!(
-        "Subtotal: ₱{:.2}\nDiscount: ₱{:.2}\nTotal: ₱{:.2}\nPayment: {}",
-        r.subtotal, r.discount, r.total, r.payment_method
-    )));
-    if let Some(v) = r.amount_received {
-        doc.push(elements::Paragraph::new(format!("Received: ₱{v:.2}")));
-    }
-    if let Some(v) = r.change_amount {
-        doc.push(elements::Paragraph::new(format!("Change: ₱{v:.2}")));
-    }
-    if let Some(v) = r.payment_reference {
-        doc.push(elements::Paragraph::new(format!("Payment reference: {v}")));
-    }
-    if let Some(footer) = r.display.footer {
-        doc.push(elements::Break::new(1));
-        doc.push(elements::Paragraph::new(footer));
-    }
-    let mut out = Vec::new();
-    doc.render(&mut out).map_err(|_| ApiError::internal())?;
-    Ok(out)
+    super::thermal_receipt::render(&r)
 }
 pub async fn pdf(
     _: Authenticated,

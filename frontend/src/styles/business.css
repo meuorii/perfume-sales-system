@@ -21,8 +21,9 @@
 .sale-product-list { display:grid; }
 .sale-product-row { display:flex; justify-content:space-between; align-items:center; gap:12px; min-height:64px; padding:10px 0; border-bottom:1px solid var(--divider); overflow-wrap:anywhere; }
 .cart-line { display:grid; gap:8px; padding:12px 0; border-bottom:1px solid var(--divider); }
-.receipt-frame { width:100%; height:min(55dvh,600px); border:1px solid var(--border); border-radius:8px; }
-.dialog-popup:has(.receipt-frame) { width:min(800px,calc(100vw - 32px)); }
+.receipt-preview { width:min(100%, 540px); margin-inline:auto; }
+.receipt-frame { display:block; width:100%; height:min(68dvh,760px); min-height:min(360px,55dvh); border:1px solid var(--border); border-radius:8px; background:white; }
+.dialog-popup:has(.receipt-frame) { width:min(680px,calc(100vw - 32px)); }
 .dialog-popup:has(.business-form) { width:min(560px,calc(100vw - 32px)); }
 .dialog-popup .dialog-actions { position:sticky; bottom:0; background:var(--surface-floating); }
 @media (max-width:800px) {

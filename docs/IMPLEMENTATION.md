@@ -190,6 +190,24 @@ Added route-local readiness coordination inside the persistent shell. The header
 
 Frontend typecheck, lint, nine unit tests and production build passed. Eight existing lint advisories and the Vite large-chunk warning remain. Lifecycle and timing decisions have unit coverage. Manual visual checks for responsive layouts, keyboard focus, touch, themes and reduced motion remain pending. No browser automation, servers or database operations were run.
 
+## Thermal Receipt V1
+
+Receipt PDFs use 80 mm paper with 5 mm margins, measured Geist text and aligned
+amounts. Pages are sized to their content up to 238 mm, with longer receipts
+paginated at item boundaries where practical. The embedded monochrome logo is
+derived from the current website artwork. See
+[artwork instructions](../backend/assets/receipt/README.md).
+
+The authenticated PDF endpoint and historical values remain unchanged.
+Preview, print and download use the same PDF. Select 80 mm receipt paper in
+the printer dialog when required by the driver.
+
+Rust formatting, check, Clippy and tests passed, with two database tests
+ignored. Frontend typecheck, lint, 15 tests and build passed with eight existing
+lint advisories and the Vite chunk-size warning. Synthetic short and long
+PDFs were rendered and inspected locally. Physical printer and browser-viewer
+verification remain pending.
+
 ## Modal backdrop compatibility
 
 Base UI treats page dialogs as nested beneath the navigation dialog root in AppShell and suppresses their backdrops by default. The shared dialog now explicitly renders its backdrop. Navigation uses the same viewport backdrop styling. A server-rendered composition test verifies one backdrop and a popup under a closed parent root using an inline portal adapter.

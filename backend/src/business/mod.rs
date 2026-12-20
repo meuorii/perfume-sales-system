@@ -7,6 +7,7 @@ pub mod receipts;
 pub mod sales;
 pub mod settings;
 pub mod storage;
+mod thermal_receipt;
 
 use crate::app::AppState;
 use axum::{
