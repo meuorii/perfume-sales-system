@@ -3,6 +3,9 @@ import { ArrowRight, ImageSquare, WarningCircle, Tray, ArrowLeft, CaretLeft, Car
 import type { IconProps } from '@phosphor-icons/react';
 import { Button } from './controls';
 import { AnimatedNumber, ContentState } from '../motion/patterns';
+import { motion, useReducedMotion } from 'motion/react';
+import { ease, timing } from '../motion/patterns';
+import { usePageMotion, usePagePart } from '../motion/pageMotion';
 
 export function Skeleton({ className = '' }: { className?: string }) {
   return <div className={'skeleton ' + className} aria-hidden />;
@@ -19,10 +22,12 @@ const statusTone: Record<Status, string> = { Paid: 'success', Completed: 'succes
 export function StatusBadge({ status }: { status: Status }) {
   return <span className={'status status-' + statusTone[status]}><span aria-hidden />{status}</span>;
 }
-export function StatisticsCard({ label, value, icon: Icon, support, trend, sparkline, loading, error, spotlight = false, format }: {
+export function StatisticsCard({ label, value, icon: Icon, support, trend, sparkline, loading, error, spotlight = false, format, contentReveal = true }: {
   label: string; value?: number; icon: ComponentType<IconProps>; support?: string; trend?: string; sparkline?: number[];
-  loading?: boolean; error?: string; spotlight?: boolean; format?: (n: number) => string;
+  loading?: boolean; error?: string; spotlight?: boolean; format?: (n: number) => string; contentReveal?: boolean;
 }) {
+  const page = usePageMotion();
+  const part = usePagePart('card');
   const card = useRef<HTMLDivElement>(null);
   function point(e: PointerEvent<HTMLDivElement>) {
     if (!spotlight || loading || e.pointerType !== 'mouse' || !matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)').matches) return;
@@ -34,10 +39,10 @@ export function StatisticsCard({ label, value, icon: Icon, support, trend, spark
   const min = sparkline?.length ? Math.min(...sparkline) : 0;
   const max = sparkline?.length ? Math.max(...sparkline) : 0;
   const points = sparkline?.map((n, i) => (i / Math.max(1, sparkline.length - 1) * 100) + ',' + (28 - (n - min) / (max - min || 1) * 24)).join(' ');
-  return <div ref={card} onPointerMove={point} className={'content-card stats-card' + (spotlight && !loading ? ' spotlight lift' : '')}>
+  return <div {...part} ref={card} onPointerMove={point} className={'content-card stats-card' + (spotlight && !loading ? ' spotlight lift' : '')}>
     <div className="stats-top"><span className="context-icon"><Icon size={24} weight="duotone" aria-hidden /></span>
       {trend && <span className="muted">{trend}</span>}</div>
-    <ContentState loading={Boolean(loading)} placeholder={<div className="stats-loading" aria-label="Loading metric" role="status"><Skeleton className="sk-line" /><Skeleton className="sk-value" /></div>}>
+    <ContentState loading={Boolean(loading)} reveal={contentReveal && !page} placeholder={<div className="stats-loading" aria-label="Loading metric" role="status"><Skeleton className="sk-line" /><Skeleton className="sk-value" /></div>}>
       {error ? <p className="field-error" role="alert">{error}</p> : <>
         <p className="muted">{label}</p><div className="metric-value">{value === undefined ? '—' : <AnimatedNumber value={value} format={format ?? defaultFormat} />}</div>
         {support && <p className="help">{support}</p>}
@@ -46,15 +51,19 @@ export function StatisticsCard({ label, value, icon: Icon, support, trend, spark
     </ContentState>
   </div>;
 }
-export function ProductCard({ name, image, volume, price, cost, margin, stock, status, archived, loading, onManage, onContext, variant = 'standard' }: {
+export function ProductCard({ name, image, volume, price, cost, margin, stock, status, archived, loading, onManage, onContext, variant = 'standard', enter = false, index, onEntranceComplete }: {
   name: string; image?: string; volume: string; price: string; cost: string; margin: string; stock: number; status: Status;
   archived?: boolean; loading?: boolean; onManage?: () => void; onContext?: () => void;
-  variant?: 'standard' | 'editorial';
+  variant?: 'standard' | 'editorial'; enter?: boolean; index?: number; onEntranceComplete?: () => void;
 }) {
+  const reduced = useReducedMotion();
+  const page = usePageMotion();
+  const part = usePagePart('card', index);
   const editorial = variant === 'editorial';
   const cardClass = 'content-card product-card' + (editorial ? ' product-card-editorial' : '');
   if (loading) return <div className={cardClass} aria-label="Loading product" role="status"><Skeleton className="product-stage" /><div className={'product-content' + (editorial ? ' product-content-editorial' : '')}><Skeleton className="sk-line" /><Skeleton className="sk-value" />{editorial && <><Skeleton className="sk-line" /><Skeleton className="sk-value" /></>}</div></div>;
-  return <article className={cardClass + (onManage || onContext ? ' lift' : '')}>
+  return <motion.article {...(enter ? part : {})} onAnimationEnd={event => { if (event.target === event.currentTarget) onEntranceComplete?.(); }}
+    initial={enter && !reduced && !page ? { opacity: .75 } : false} animate={page ? undefined : { opacity: 1 }} transition={{ duration: timing.button, ease }} className={cardClass + (onManage || onContext ? ' lift' : '')}>
     <div className="product-stage">
       {image ? <img src={image} alt={name} /> : <div className="image-placeholder"><ImageSquare size={32} weight="duotone" aria-hidden /><span>No image</span></div>}
       {!editorial && <span className="volume-label">{volume}</span>}
@@ -74,7 +83,7 @@ export function ProductCard({ name, image, volume, price, cost, margin, stock, s
       <dl className="product-details"><div><dt>Average unit cost</dt><dd>{cost}</dd></div><div><dt>Unit margin</dt><dd>{margin}</dd></div></dl>
     </div>}
     {onManage && <div className="product-footer"><Button variant="ghost" size={editorial ? 'compact' : 'standard'} onClick={onManage}>Manage product <ArrowRight className="directional action-reveal" size={18} /></Button></div>}
-  </article>;
+  </motion.article>;
 }
 export function Pagination({ page, total, onChange }: { page: number; total: number; onChange: (page: number) => void }) {
   return <div className="pagination"><span className="muted">Page {page} of {Math.max(1, total)}</span>

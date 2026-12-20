@@ -1,8 +1,9 @@
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { useReducedMotion } from 'motion/react';
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { EmptyState, Skeleton } from './content';
 import { timing } from '../motion/patterns';
+import { shouldDrawChart } from '../motion/lifecycle';
 
 export type ChartPoint = { label: string; primary: number; secondary?: number; tertiary?: number };
 export function AnalyticsChart({ title, data, kind, loading, error, formatValue = String, seriesLabels = ['Primary', 'Secondary'] }: {
@@ -12,13 +13,15 @@ export function AnalyticsChart({ title, data, kind, loading, error, formatValue 
   const id = useId().replace(/:/g, '');
   const reduced = useReducedMotion();
   const [animated, setAnimated] = useState(false);
+  const completed = useRef(false);
   const tooltipStyle = { background: 'var(--surface-floating)', color: 'var(--foreground)', border: '1px solid var(--border-strong)', borderRadius: 10, boxShadow: 'var(--shadow-md)' };
   const axis = { stroke: 'var(--muted-foreground)', fontSize: 12, tickLine: false, axisLine: false };
   const axes = <><CartesianGrid vertical={false} stroke="var(--divider)" /><XAxis dataKey="label" {...axis} /><YAxis {...axis} tickFormatter={formatValue} width={72} />
     <Tooltip contentStyle={tooltipStyle} labelStyle={{ color: 'var(--foreground)' }} formatter={v => formatValue(Number(v))} /></>;
-  const animation = { isAnimationActive: !reduced && !animated, animationDuration: timing.chart * 1000, onAnimationEnd: () => setAnimated(true) };
+  const animation = { isAnimationActive: shouldDrawChart(data.length > 0, animated, Boolean(reduced)), animationDuration: timing.chart * 1000,
+    onAnimationEnd: () => { if (!completed.current) { completed.current = true; setAnimated(true); } } };
   return <section className="content-card chart-card"><h3>{title}</h3>
-    {loading ? <Skeleton className="chart-skeleton" /> : error ? <EmptyState title="Chart unavailable" description={error} error /> :
+    {loading && !data.length ? <Skeleton className="chart-skeleton" /> : error && !data.length ? <EmptyState title="Chart unavailable" description={error} error /> :
       data.length === 0 ? <EmptyState title="No chart data" description="There are no values to display." /> : <>
         <div className="chart-visual" role="img" aria-label={title + '. ' + data.map(d => d.label + ': ' + formatValue(d.primary) + (d.secondary === undefined ? '' : ', ' + formatValue(d.secondary))).join('; ')}>
           <ResponsiveContainer width="100%" height={250}>

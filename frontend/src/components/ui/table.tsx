@@ -8,6 +8,13 @@ import { Expansion } from '../motion/patterns';
 function isNumeric(meta: unknown) {
   return typeof meta === 'object' && meta !== null && 'numeric' in meta && meta.numeric === true;
 }
+function stableRowId<T>(row: T, index: number) {
+  if (typeof row === 'object' && row !== null) {
+    if ('id' in row && typeof row.id === 'string') return row.id;
+    if ('productId' in row && typeof row.productId === 'string') return row.productId;
+  }
+  return String(index);
+}
 
 export function UtilityTable<T>({ title, description, data, columns, search, onSearch, sorting, onSorting, toolbar, loading, error, pagination, onPagination, renderDetails, server = false, hideSearch = false }: {
   title: string; description?: string; data: T[]; columns: ColumnDef<T, unknown>[]; search: string; onSearch: (s: string) => void;
@@ -18,7 +25,7 @@ export function UtilityTable<T>({ title, description, data, columns, search, onS
   const table = useReactTable({ data, columns, manualFiltering: server, manualSorting: server, state: { sorting: server ? [] : sorting, globalFilter: search, ...(pagination ? { pagination } : {}) },
     onSortingChange: updater => onSorting(typeof updater === 'function' ? updater(sorting) : updater),
     getCoreRowModel: getCoreRowModel(), getSortedRowModel: getSortedRowModel(), getFilteredRowModel: getFilteredRowModel(),
-    onGlobalFilterChange: onSearch, getRowId: (_, index) => String(index),
+    onGlobalFilterChange: onSearch, getRowId: stableRowId,
     ...(pagination && onPagination ? { getPaginationRowModel: getPaginationRowModel(), onPaginationChange: (updater: PaginationState | ((s: PaginationState) => PaginationState)) => onPagination(typeof updater === 'function' ? updater(pagination) : updater) } : {}) });
   return <section className="content-card table-card">
     <div className="table-toolbar"><div><h3>{title}</h3>{description && <p className="help">{description}</p>}</div>

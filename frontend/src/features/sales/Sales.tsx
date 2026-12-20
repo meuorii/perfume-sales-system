@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { QueryFeedback } from '../../components/ui/QueryFeedback';
+import { queryPresentation } from '../../components/motion/lifecycle';
 import type { ColumnDef } from '@tanstack/react-table';
 import { Plus, Receipt, Clock, ShoppingBag } from '@phosphor-icons/react';
 import { Button, Field, PrecisionSelect, TextArea } from '../../components/ui/controls';
@@ -9,6 +11,8 @@ import { UtilityTable } from '../../components/ui/table';
 import { PrecisionDialog, notify } from '../../components/ui/overlays';
 import { PageHeading } from '../../components/layout/AppShell';
 import { ViewportReveal } from '../../components/motion/patterns';
+import { PageMotion, ToolbarMotion } from '../../components/motion/coordination';
+import { usePageReady } from '../../components/motion/pageMotion';
 import { errorMessage } from '../auth/api';
 import { dateTime, detailSchema, manilaToday, money, queryString, request, salePageSchema, useBusinessMutation, useDebounced, type Sale, type SaleDetail } from '../business/api';
 import { ReceiptDialog } from '../receipts/ReceiptDialog';
@@ -82,7 +86,8 @@ export function Sales() {
   function closeDetails(){setSelected(undefined);if(params.has('detail')){params.delete('detail');setParams(params,{replace:true});}}
   const [receipt,setReceipt]=useState<Sale>();const [action,setAction]=useState<{type:'complete'|'cancel'|'void';sale:Sale}>();
   const query=useQuery({queryKey:['business','sales',term,status,payment,from,to,page],queryFn:({signal})=>
-    request('/sales'+queryString({search:term,status,payment,from,to,page}),salePageSchema,{signal})});
+    request('/sales'+queryString({search:term,status,payment,from,to,page}),salePageSchema,{signal}),placeholderData:keepPreviousData});
+  const ready=usePageReady(!query.isPending);
   const columns:ColumnDef<Sale,unknown>[]=[
     {header:'Sale reference',accessorKey:'reference',cell:({row})=><Button variant="ghost" size="compact" onClick={()=>setSelected(row.original.id)}>{row.original.reference.slice(0,14)}…</Button>},
     {header:'Date',cell:({row})=>dateTime(row.original.createdAt)},
@@ -91,25 +96,25 @@ export function Sales() {
     {header:'Total',cell:({row})=>money(row.original.total),meta:{numeric:true}},
     {header:'Actions',cell:({row})=><Button variant="outline" size="compact" onClick={()=>setSelected(row.original.id)}>View</Button>},
   ];
-  if(entry) return <SaleEntry initial={entry==='new'?undefined:entry} close={()=>setEntry(undefined)} />;
+  if(entry) return <PageMotion><SaleEntry initial={entry==='new'?undefined:entry} close={()=>setEntry(undefined)} /></PageMotion>;
   return <>
     <div className="business-heading"><PageHeading title="Sales" description="Record sales and manage acknowledgments." />
-      <Button onClick={()=>setEntry('new')}><Plus size={19} /> New sale</Button></div>
+      <ToolbarMotion><Button onClick={()=>setEntry('new')}><Plus size={19} /> New sale</Button></ToolbarMotion></div>
     <div className="business-stats">
-      <StatisticsCard label="Completed sales" icon={ShoppingBag} value={query.data?.completedCount} loading={query.isPending} spotlight />
-      <StatisticsCard label="Completed total" icon={Receipt} value={query.data?Number(query.data.completedTotal):undefined} format={n=>money(String(n))} loading={query.isPending} spotlight />
-      <StatisticsCard label="Pending sales" icon={Clock} value={query.data?.pendingCount} loading={query.isPending} spotlight />
+      <StatisticsCard label="Completed sales" icon={ShoppingBag} value={query.data?.completedCount} loading={!ready || query.isPending} spotlight />
+      <StatisticsCard label="Completed total" icon={Receipt} value={query.data?Number(query.data.completedTotal):undefined} format={n=>money(String(n))} loading={!ready || query.isPending} spotlight />
+      <StatisticsCard label="Pending sales" icon={Clock} value={query.data?.pendingCount} loading={!ready || query.isPending} spotlight />
     </div>
-    <div className="business-toolbar">
+    <ToolbarMotion className="business-toolbar">
       <PrecisionSelect label="Status" value={status} onChange={v=>{setStatus(v);setPage(1);}} options={[{value:'all',label:'All statuses'},...Object.entries(labels).map(([value,label])=>({value,label}))]} />
       <PrecisionSelect label="Payment" value={payment} onChange={v=>{setPayment(v);setPage(1);}} options={[{value:'all',label:'All methods'},...paymentOptions]} />
       <Field label="From" type="date" value={from} onChange={e=>{setFrom(e.target.value);setPage(1);}} />
       <Field label="To" type="date" value={to} onChange={e=>{setTo(e.target.value);setPage(1);}} />
-    </div>
-    <ViewportReveal><UtilityTable title="Sales history" description="Dates use Asia/Manila." data={query.data?.items??[]} columns={columns}
-      search={search} onSearch={v=>{setSearch(v);setPage(1);}} sorting={[]} onSorting={()=>{}} server loading={query.isPending}
-      error={query.isError?errorMessage(query.error):undefined} /></ViewportReveal>
-    {query.data && <Pagination page={page} total={Math.ceil(query.data.total/20)} onChange={setPage} />}
+    </ToolbarMotion>
+    <ViewportReveal phase="recent"><QueryFeedback query={query} label="Sales" /><UtilityTable title="Sales history" description="Dates use Asia/Manila." data={ready ? query.data?.items??[] : []} columns={columns}
+      search={search} onSearch={v=>{setSearch(v);setPage(1);}} sorting={[]} onSorting={()=>{}} server loading={!ready || queryPresentation(query).loading}
+      error={queryPresentation(query).failed?errorMessage(query.error):undefined} /></ViewportReveal>
+    {query.data && !query.isPlaceholderData && <Pagination page={page} total={Math.ceil(query.data.total/20)} onChange={setPage} />}
     {selected && <Details id={selected} close={closeDetails}
       edit={d=>{setSelected(undefined);setEntry(d);}} receipt={s=>{setSelected(undefined);setReceipt(s);}}
       action={(type,sale)=>{setSelected(undefined);setAction({type,sale});}} />}

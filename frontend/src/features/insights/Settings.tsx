@@ -5,7 +5,9 @@ import { useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
 import { useNavigate } from 'react-router';
 import { PageHeading } from '../../components/layout/AppShell';
-import { ViewportReveal } from '../../components/motion/patterns';
+import { usePageReady, usePagePart } from '../../components/motion/pageMotion';
+import { QueryFeedback } from '../../components/ui/QueryFeedback';
+import { Skeleton } from '../../components/ui/content';
 import { Button, Field, PasswordField, TextArea } from '../../components/ui/controls';
 import { PrecisionDialog, notify } from '../../components/ui/overlays';
 import { Segmented } from '../../components/ui/segmented';
@@ -78,23 +80,27 @@ export function Settings() {
   const [editor,setEditor]=useState<'business'|'receipts'|'password'>();
   const business=useQuery({queryKey:['business','settings','business'],queryFn:()=>request('/settings/business',businessSettings)});
   const receipts=useQuery({queryKey:['business','settings','receipts'],queryFn:()=>request('/settings/receipts',receiptSettings)});
+  usePageReady(true);
+  const panel = usePagePart('card');
   return <>
     <PageHeading title="Settings" description="Business, receipts and account preferences" />
-    <ViewportReveal><div className="settings-grid insight-section">
-      <section className="content-card business-panel"><h2>Business information</h2>
-        {business.isPending?<p role="status">Loading business information…</p>:business.isError?<QueryError error={errorMessage(business.error)} retry={()=>{void business.refetch();}} />:
+    <div className="settings-grid insight-section">
+      <section {...panel} className="content-card business-panel"><h2>Business information</h2>
+        <QueryFeedback query={business} label="Business information" />
+        {!business.data ? business.isPending?<div role="status" aria-label="Loading business information"><Skeleton className="sk-line" /><Skeleton className="sk-value" /></div>:<QueryError error={errorMessage(business.error)} retry={()=>{void business.refetch();}} />:
           <><p>{business.data.businessName}</p><p className="muted">{[business.data.contactNumber,business.data.contactEmail,business.data.businessAddress].filter(Boolean).join(' · ')||'No contact details'}</p>
             <Button variant="outline" onClick={()=>setEditor('business')}>Edit business information</Button></>}
       </section>
-      <section className="content-card business-panel"><h2>Receipt settings</h2>
-        {receipts.isPending?<p role="status">Loading receipt settings…</p>:receipts.isError?<QueryError error={errorMessage(receipts.error)} retry={()=>{void receipts.refetch();}} />:
+      <section {...panel} className="content-card business-panel"><h2>Receipt settings</h2>
+        <QueryFeedback query={receipts} label="Receipt settings" />
+        {!receipts.data ? receipts.isPending?<div role="status" aria-label="Loading receipt settings"><Skeleton className="sk-line" /><Skeleton className="sk-value" /></div>:<QueryError error={errorMessage(receipts.error)} retry={()=>{void receipts.refetch();}} />:
           <><p className="muted">Receipt name, contact display and footer.</p><Button variant="outline" onClick={()=>setEditor('receipts')}>Edit receipt settings</Button></>}
       </section>
-      <section className="content-card business-panel"><h2>Account security</h2><p className="muted">{session.data?.user.email}</p>
+      <section {...panel} className="content-card business-panel"><h2>Account security</h2><p className="muted">{session.data?.user.email}</p>
         <Button variant="outline" onClick={()=>setEditor('password')}>Change password</Button></section>
-      <section className="content-card business-panel"><h2>Appearance</h2><Segmented label="Appearance" value={theme.preference}
+      <section {...panel} className="content-card business-panel"><h2>Appearance</h2><Segmented label="Appearance" value={theme.preference}
         onChange={v=>theme.setPreference(v as Preference)} options={[{value:'dark',label:'Dark'},{value:'light',label:'Light'},{value:'system',label:'System'}]} /></section>
-    </div></ViewportReveal>
+    </div>
     {editor==='business'&&business.data&&<BusinessEditor data={business.data} close={()=>setEditor(undefined)} />}
     {editor==='receipts'&&receipts.data&&<ReceiptEditor data={receipts.data} close={()=>setEditor(undefined)} />}
     {editor==='password'&&<PasswordEditor close={()=>setEditor(undefined)} />}

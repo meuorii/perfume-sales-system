@@ -1,11 +1,14 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { AnimatePresence, motion, useIsPresent, useMotionValue, useReducedMotion, useSpring, useTransform } from 'motion/react';
+import { isValidElement, useEffect, useId, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { AnimatePresence, motion, useAnimationControls, useIsPresent, useMotionValue, useReducedMotion, useSpring, useTransform } from 'motion/react';
+import { shouldRevealContent } from './lifecycle';
+import { PagePart } from './coordination';
+import { usePageMotion } from './pageMotion';
 
 export const timing = {
   icon: .15, button: .18, press: .12, input: .15, card: .25, spotlight: .25,
   indicator: .25, dropdown: .18, dialog: .28, dialogExit: .18, toast: .2,
   sidebar: .3, heading: .45, component: .4, blur: .45, number: .35,
-  receipt: .5, progress: .6, chart: .65, stagger: .06, staggerMax: .24, theme: .2,
+  receipt: .5, progress: .6, chart: .65, stagger: .06, staggerMax: .48, theme: .2,
 };
 export const ease = [.22, 1, .36, 1] as const;
 export const structuralSpring = { type: 'spring', visualDuration: .3, bounce: 0 } as const;
@@ -19,16 +22,27 @@ export function HeadingReveal({ children, blur = false }: { children: ReactNode;
     transition={{ duration: timing.heading, ease }}>{children}</motion.div></div>;
 }
 
-export function StaggerGroup({ children }: { children: ReactNode[] }) {
+export function StaggerGroup({ children, ready = true }: { children: ReactNode[]; ready?: boolean }) {
+  return <>{children.map((child, i) => <StaggerItem key={isValidElement(child) && child.key != null ? child.key : i} ready={ready} index={i}>{child}</StaggerItem>)}</>;
+}
+function StaggerItem({ children, ready, index }: { children: ReactNode; ready: boolean; index: number }) {
   const reduced = useReducedMotion();
-  return <>{children.map((child, i) => <motion.div key={i}
-    initial={reduced ? false : { opacity: 0, y: 10, scale: .98 }}
-    animate={{ opacity: 1, y: 0, scale: 1 }}
-    transition={{ type: 'spring', visualDuration: timing.component, bounce: 0, delay: Math.min(i * timing.stagger, timing.staggerMax) }}>{child}</motion.div>)}</>;
+  const controls = useAnimationControls();
+  const entered = useRef(false);
+  useEffect(() => {
+    if (!ready || entered.current) return;
+    entered.current = true;
+    if (reduced) { controls.set({ opacity: 1, y: 0 }); return; }
+    controls.set({ opacity: .75, y: 8 });
+    void controls.start({ opacity: 1, y: 0, transition: { type: 'spring', visualDuration: timing.component, bounce: 0, delay: Math.min(index * timing.stagger, timing.staggerMax) } });
+  }, [ready, reduced, controls, index]);
+  return <motion.div initial={false} animate={controls}>{children}</motion.div>;
 }
 
-export function ViewportReveal({ children }: { children: ReactNode }) {
+export function ViewportReveal({ children, phase = 'secondary' }: { children: ReactNode; phase?: 'secondary' | 'recent' }) {
   const reduced = useReducedMotion();
+  const page = usePageMotion();
+  if (page) return <PagePart phase={phase}>{children}</PagePart>;
   return <motion.div initial={reduced ? false : { opacity: 0, y: 10 }}
     whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: .05 }}
     transition={{ duration: timing.component, ease }}>{children}</motion.div>;
@@ -38,16 +52,17 @@ export function AnimatedNumber({ value, format = String }: { value: number; form
   const reduced = useReducedMotion();
   const source = useMotionValue(value);
   const spring = useSpring(source, { duration: timing.number, bounce: 0 });
-  const formatted = useTransform(spring, n => format(n));
-  const [display, setDisplay] = useState(() => format(value));
   const formatRef = useRef(format);
-  useEffect(() => { formatRef.current = format; }, [format]);
-  useEffect(() => {
-    if (reduced) { source.jump(value); spring.jump(value); return; }
+  const display = useRef<HTMLSpanElement>(null);
+  const formatted = useTransform(spring, n => formatRef.current(n));
+  useLayoutEffect(() => {
+    formatRef.current = format;
+    if (reduced) { source.jump(value); spring.jump(value); if (display.current) display.current.textContent = format(value); return; }
+    if (display.current) display.current.textContent = format(spring.get());
     source.set(value);
-  }, [value, reduced, source, spring]);
-  useEffect(() => formatted.on('change', n => setDisplay(n)), [formatted]);
-  return <span className="numeric"><span className="sr-only">{format(value)}</span><span aria-hidden>{reduced ? format(value) : display}</span></span>;
+  }, [value, reduced, source, spring, format]);
+  useEffect(() => formatted.on('change', n => { if (display.current) display.current.textContent = n; }), [formatted]);
+  return <span className="numeric"><span className="sr-only">{format(value)}</span><span ref={display} aria-hidden>{format(value)}</span></span>;
 }
 
 export function Expansion({ open, children }: { open: boolean; children: ReactNode }) {
@@ -57,7 +72,7 @@ export function Expansion({ open, children }: { open: boolean; children: ReactNo
 function ExpansionContent({ children, reduced }: { children: ReactNode; reduced: boolean }) {
   const present = useIsPresent();
   return <motion.div inert={!present}
-    initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }}
+    initial={reduced ? false : { height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }}
     exit={{ height: 0, opacity: 0 }} transition={{ duration: reduced ? 0 : timing.component, ease }}
     style={{ overflow: 'hidden' }}>{children}</motion.div>;
 }
@@ -76,16 +91,19 @@ export function DocumentReveal({ children }: { children: ReactNode }) {
     animate={{ clipPath: 'inset(0 0 0% 0)' }} transition={{ duration: timing.receipt, ease }}>{children}</motion.div>;
 }
 
-export function ContentState({ loading, placeholder, children }: { loading: boolean; placeholder: ReactNode; children: ReactNode }) {
+export function ContentState({ loading, placeholder, children, reveal = true }: { loading: boolean; placeholder: ReactNode; children: ReactNode; reveal?: boolean }) {
   const reduced = useReducedMotion();
+  const wasLoading = useRef(loading);
+  const controls = useAnimationControls();
+  useEffect(() => {
+    if (shouldRevealContent(wasLoading.current, loading, Boolean(reduced), reveal)) {
+      controls.set({ opacity: .75 });
+      void controls.start({ opacity: 1, transition: { duration: timing.button, ease } });
+    } else if (loading || reduced) controls.set({ opacity: 1 });
+    wasLoading.current = loading;
+  }, [loading, reveal, reduced, controls]);
   return <div className="content-state" aria-busy={loading}>
-    <AnimatePresence initial={false}>
-      <motion.div key={loading ? 'loading' : 'content'} className="content-state-layer"
-        initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-        transition={{ duration: reduced ? 0 : timing.button }}>
-        {loading ? placeholder : children}
-      </motion.div>
-    </AnimatePresence>
+    <motion.div className="content-state-layer" initial={false} animate={controls}>{loading ? placeholder : children}</motion.div>
   </div>;
 }
 

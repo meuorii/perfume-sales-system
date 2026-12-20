@@ -90,9 +90,21 @@ Motion primitives live in `components/motion/patterns.tsx`. CSS timings are in `
 | P05 | Stock Number Transition | Product stock and preview numeric primitive |
 | P06 | Chart Path Drawing | Recharts entrance with preview data |
 
-Timing in milliseconds is 150 icon/input, 180 button/dropdown, 120 press, 250 lift/spotlight/indicator, 280 dialog entrance, 180 dialog exit, 200 toast/theme, 300 sidebar, 450 heading/blur, 400 component entrance, 350 number, 500 document, 600 progress, 650 chart. Stagger is 60ms capped at 240ms. Easing is cubic-bezier(.22, 1, .36, 1). Structural springs use zero bounce.
+Timing in milliseconds is 150 icon/input, 180 button/dropdown, 120 press, 250 lift/spotlight/indicator, 280 dialog entrance, 180 dialog exit, 200 toast/theme, 300 sidebar, 450 heading/blur, 400 component entrance, 350 number, 500 document, 600 progress, 650 chart. Stagger is 60ms capped at 480ms. Easing is cubic-bezier(.22, 1, .36, 1). Structural springs use zero bounce.
 
 Give each animated property one owner. Keep entrance transforms outside interactive surfaces, and clip image scaling within the image stage. Reduced motion removes decorative movement and preserves visible final states. Continuous paths and skeletons stop under reduced motion.
+
+### Motion lifecycle
+
+Show skeletons only before usable data exists. Keep cached content visible during refresh, identify previous filter results while updating, and offer retry when a refresh fails. Keep card containers mounted across loading and value updates. Dashboard metric groups own their first entrance; other card content uses a single opacity transition. Hover lift is 2px on fine pointers, with optional per-card spotlight. Images retain their contained square stage.
+
+Charts draw once when data first becomes available and retain their state during refresh. Reduced motion shows final content and values immediately and disables drawing, lift and spotlight. The timing tokens above remain authoritative, including the capped 60ms stagger.
+
+### Global coordinated reveal
+
+Each workspace route owns a readiness latch inside the persistent shell. Initial header and toolbar placeholders share the loading state with cards and tables. Essential data releases the latch immediately on success or error. Secondary queries and locally available settings resolve independently. Cached content remains visible during refresh, and previous filter results are identified.
+
+The heading starts at 0ms, toolbar at 60ms, cards at 120ms with 60ms increments, charts at 360ms, secondary panels at 420ms and recent activity at 480ms. Content uses 400ms and headings 450ms with overlapping entrances. Product lists cap their delay at 480ms. CSS translation owns entrance movement while fine-pointer hover uses a separate transform for the 2px lift. Focus immediately reveals controls. Reduced motion disables the entrance and hover movement while preserving state feedback.
 
 ## Accessibility and preview
 Use visible labels, focus indicators, native controls or Base UI primitives, explicit error messages and meaningful chart summaries. The dialog and drawer use Base UI focus management and dismissal. Tables scroll within their container. Test keyboard navigation, narrow widths, reduced motion and both themes when extending components.

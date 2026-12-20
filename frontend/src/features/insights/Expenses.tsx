@@ -2,11 +2,15 @@ import { currencyNumber } from './api';
 import { useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { QueryFeedback } from '../../components/ui/QueryFeedback';
+import { queryPresentation } from '../../components/motion/lifecycle';
 import type { ColumnDef } from '@tanstack/react-table';
 import { Plus, Receipt, Wallet } from '@phosphor-icons/react';
 import { PageHeading } from '../../components/layout/AppShell';
 import { ViewportReveal } from '../../components/motion/patterns';
+import { ToolbarMotion } from '../../components/motion/coordination';
+import { usePageReady } from '../../components/motion/pageMotion';
 import { Button, Field, PrecisionSelect, TextArea } from '../../components/ui/controls';
 import { Pagination, StatisticsCard } from '../../components/ui/content';
 import { PrecisionDialog, notify } from '../../components/ui/overlays';
@@ -75,7 +79,8 @@ export function Expenses() {
   const filterKey=JSON.stringify([state.period,term,category,status]);
   const page=pagination.key===filterKey?pagination.page:1;
   const query=useQuery({queryKey:['business','expenses',state.period,term,category,status,page],
-    queryFn:()=>request(periodPath('/expenses',state.period,{search:term,category,status,page}),expensePage),enabled:state.valid});
+    queryFn:()=>request(periodPath('/expenses',state.period,{search:term,category,status,page}),expensePage),enabled:state.valid,placeholderData:keepPreviousData});
+  const ready=usePageReady(!state.valid || !query.isPending);
   const columns:ColumnDef<Expense,unknown>[]=[
     {header:'Date',accessorKey:'expenseDate'}, {header:'Description',accessorKey:'description'},
     {header:'Category',cell:({row})=>categories.find(c=>c.value===row.original.category)?.label},
@@ -88,19 +93,19 @@ export function Expenses() {
   ];
   return <>
     <div className="business-heading"><PageHeading title="Expenses" description="Operating expense history" />
-      <Button onClick={()=>setEditor('new')}><Plus size={18}/> Add expense</Button></div>
-    <div className="insight-section"><PeriodControl state={state} /></div>
+      <ToolbarMotion><Button onClick={()=>setEditor('new')}><Plus size={18}/> Add expense</Button></ToolbarMotion></div>
+    <ToolbarMotion className="insight-section"><PeriodControl state={state} /></ToolbarMotion>
     {state.valid && <>
       <div className="insight-metrics expense-metrics">
-        <StatisticsCard label="Active expenses" icon={Wallet} value={query.data?Number(query.data.activeTotal):undefined} format={currencyNumber} loading={query.isPending} spotlight />
-        <StatisticsCard label="Expense count" icon={Receipt} value={query.data?.activeCount} loading={query.isPending} spotlight />
+        <StatisticsCard label="Active expenses" icon={Wallet} value={query.data?Number(query.data.activeTotal):undefined} format={currencyNumber} loading={!ready || query.isPending} spotlight />
+        <StatisticsCard label="Expense count" icon={Receipt} value={query.data?.activeCount} loading={!ready || query.isPending} spotlight />
       </div>
-      <div className="business-toolbar"><Field label="Search description" value={search} onChange={e=>setSearch(e.target.value)} />
+      <ToolbarMotion className="business-toolbar"><Field label="Search description" value={search} onChange={e=>setSearch(e.target.value)} />
         <PrecisionSelect label="Category" value={category} onChange={setCategory} options={[{value:'all',label:'All categories'},...categories]} />
-        <PrecisionSelect label="Status" value={status} onChange={setStatus} options={[{value:'all',label:'All statuses'},{value:'active',label:'Active'},{value:'voided',label:'Voided'}]} /></div>
-      <ViewportReveal><UtilityTable title="Expense history" data={query.data?.items??[]} columns={columns} search="" onSearch={()=>{}}
-        sorting={[]} onSorting={()=>{}} server hideSearch loading={query.isPending} error={query.isError?errorMessage(query.error):undefined} /></ViewportReveal>
-      {query.data && <Pagination page={page} total={Math.ceil(query.data.total/20)} onChange={n=>setPagination({key:filterKey,page:n})} />}
+        <PrecisionSelect label="Status" value={status} onChange={setStatus} options={[{value:'all',label:'All statuses'},{value:'active',label:'Active'},{value:'voided',label:'Voided'}]} /></ToolbarMotion>
+      <ViewportReveal phase="recent"><QueryFeedback query={query} label="Expenses" /><UtilityTable title="Expense history" data={ready ? query.data?.items??[] : []} columns={columns} search="" onSearch={()=>{}}
+        sorting={[]} onSorting={()=>{}} server hideSearch loading={!ready || queryPresentation(query).loading} error={queryPresentation(query).failed?errorMessage(query.error):undefined} /></ViewportReveal>
+      {query.data && !query.isPlaceholderData && <Pagination page={page} total={Math.ceil(query.data.total/20)} onChange={n=>setPagination({key:filterKey,page:n})} />}
     </>}
     {editor && <ExpenseEditor expense={editor==='new'?undefined:editor} close={()=>setEditor(undefined)} />}
     {voiding && <VoidExpense expense={voiding} close={()=>setVoiding(undefined)} />}

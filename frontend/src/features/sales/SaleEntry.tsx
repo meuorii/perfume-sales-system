@@ -4,6 +4,8 @@ import { MagnifyingGlass, Plus, X } from '@phosphor-icons/react';
 import { Button, Field, PrecisionSelect, Quantity } from '../../components/ui/controls';
 import { EmptyState, Pagination } from '../../components/ui/content';
 import { AnimatedNumber } from '../../components/motion/patterns';
+import { ToolbarMotion } from '../../components/motion/coordination';
+import { usePageReady, usePagePart } from '../../components/motion/pageMotion';
 import { PrecisionDialog, notify } from '../../components/ui/overlays';
 import { PageHeading } from '../../components/layout/AppShell';
 import { errorMessage } from '../auth/api';
@@ -23,6 +25,8 @@ export function SaleEntry({ initial, close }: { initial?: SaleDetail; close: () 
   const [error,setError]=useState(''); const [confirm,setConfirm]=useState(false);
   const key=useRef(crypto.randomUUID()); const mutation=useBusinessMutation();
   const query=useQuery({queryKey:['business','sale-products',term,page],queryFn:({signal})=>request('/products'+queryString({search:term,status:'active',page}),pageSchema(productSchema),{signal})});
+  usePageReady(true);
+  const productsPanel=usePagePart('card',0), summaryPanel=usePagePart('card',1);
   const subtotal=cart.reduce((n,i)=>n+(cents(i.price)??0)*i.quantity,0);
   const disc=cents(discount); const total=disc===null ? subtotal : subtotal-disc;
   function add(p:Product) {
@@ -53,9 +57,9 @@ export function SaleEntry({ initial, close }: { initial?: SaleDetail; close: () 
   }
   return <>
     <div className="business-heading"><PageHeading title={initial?'Edit pending sale':'New sale'} description="Select products and record payment details." />
-      <Button variant="outline" disabled={mutation.isPending} onClick={close}>Back to sales</Button></div>
+      <ToolbarMotion><Button variant="outline" disabled={mutation.isPending} onClick={close}>Back to sales</Button></ToolbarMotion></div>
     <div className="sale-layout">
-      <section className="content-card business-panel"><h2>Products</h2>
+      <section {...productsPanel} className="content-card business-panel"><h2>Products</h2>
         <Field label="Search products" placeholder="Perfume name" prefix={<MagnifyingGlass size={18} />} value={search} onChange={e=>{setSearch(e.target.value);setPage(1);}} />
         {query.isPending ? <p role="status">Loading products…</p> : query.isError ?
           <EmptyState error title="Unable to load products" description={errorMessage(query.error)} action={<Button onClick={()=>{void query.refetch();}}>Retry</Button>} /> :
@@ -66,7 +70,7 @@ export function SaleEntry({ initial, close }: { initial?: SaleDetail; close: () 
           </div>)}</div>}
         {query.data && <Pagination page={page} total={Math.ceil(query.data.total/20)} onChange={setPage} />}
       </section>
-      <section className="content-card business-panel"><h2>Sale summary</h2>
+      <section {...summaryPanel} className="content-card business-panel"><h2>Sale summary</h2>
         {cart.length===0 && <p className="muted">Add a product to begin.</p>}
         {cart.map(i=><div className="cart-line" key={i.id}><div className="spread"><strong>{i.name}</strong>
           <Button variant="ghost" size="icon" aria-label={'Remove '+i.name} onClick={()=>setCart(old=>old.filter(x=>x.id!==i.id))}><X size={18} /></Button></div>

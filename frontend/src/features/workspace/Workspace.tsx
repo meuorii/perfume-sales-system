@@ -1,5 +1,6 @@
 import { useLocation } from 'react-router';
 import { AppShell } from '../../components/layout/AppShell';
+import { PageMotion } from '../../components/motion/coordination';
 import { EmptyState } from '../../components/ui/content';
 import { Products } from '../products/Products';
 import { Sales } from '../sales/Sales';
@@ -20,7 +21,9 @@ export function Workspace({ onSignOut, signingOut, error }: {
   const title = titles[id] ?? 'Workspace';
   return <AppShell title={title} onSignOut={onSignOut} signingOut={signingOut}>
     {error && <p className="auth-notice" role="alert">{error}</p>}
+    <PageMotion key={id}>
     {id === 'inventory' ? <Products /> : id === 'sales' ? <Sales /> : id === 'dashboard' ? <Dashboard /> :
       id === 'expenses' ? <Expenses /> : id === 'reports' ? <Reports /> : id === 'settings' ? <Settings /> : <EmptyState title="Workspace unavailable" description="Choose a workspace from the navigation." />}
+    </PageMotion>
   </AppShell>;
 }

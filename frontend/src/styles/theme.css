@@ -129,7 +129,7 @@
   --t-dialog: 280ms; --t-dialog-exit: 180ms; --t-toast: 200ms; --t-sidebar: 300ms;
   --t-heading: 450ms; --t-component: 400ms; --t-blur: 450ms; --t-number: 350ms;
   --t-receipt: 500ms; --t-progress: 600ms; --t-chart: 650ms;
-  --t-stagger: 60ms; --t-stagger-max: 240ms; --t-theme: 200ms;
+  --t-stagger: 60ms; --t-stagger-max: 480ms; --t-theme: 200ms;
   --radius-control: 9px; --radius-menu: 12px; --radius-card: 16px; --radius-dialog: 20px;
   --space-card: 24px; --sidebar-expanded: 240px; --sidebar-collapsed: 64px;
 }

@@ -177,3 +177,15 @@ Unused products may be deleted with their inventory-only movements, including op
 The new migration `20261218000500_product_deletion_accounting.sql` provides the accounting table and a narrowly scoped security-definer deletion function. Runtime grants allow function execution and accounting reads. Direct product deletion is revoked. See [database setup](DATABASE_SETUP.md) for the owner-run command.
 
 Rust formatting, locked compilation, all-target Clippy and `cargo test --locked` passed. The database lifecycle tests remain ignored pending an explicitly designated disposable database. Frontend typecheck, lint, six unit tests and build passed with eight existing lint warnings and a Vite bundle-size warning. No live migration or Storage operation was performed.
+
+## Frontend motion stabilization
+
+Kept metric containers stable across loading, limited entrances to initial presentation, retained previous query results with refresh notices, and used stable record IDs for table rows. Chart drawing and numeric interpolation respect reduced motion. Product image containment, existing dialogs and business calculations remain unchanged.
+
+Frontend typecheck, lint, eight unit tests and production build passed. Lint retains eight existing advisory warnings and Vite reports a large chunk. Lifecycle decisions have focused unit coverage. Visual checks for keyboard navigation, touch, reduced motion, themes and responsive layouts remain pending. No browser automation, server or database operations were run.
+
+## Global coordinated motion
+
+Added route-local readiness coordination inside the persistent shell. The header and toolbar use initial placeholders, cards and sections reveal in overlapping stages, and cached data remains visible during refresh. Products retain their square image stage and actions. Sign-in uses a short form sequence while keeping controls usable. Settings and secondary queries resolve independently.
+
+Frontend typecheck, lint, nine unit tests and production build passed. Eight existing lint advisories and the Vite large-chunk warning remain. Lifecycle and timing decisions have unit coverage. Manual visual checks for responsive layouts, keyboard focus, touch, themes and reduced motion remain pending. No browser automation, servers or database operations were run.

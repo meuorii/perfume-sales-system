@@ -6,6 +6,34 @@ import { stockStatus } from '../src/features/products/stockStatus.ts';
 import { presetPeriod, validPeriod } from '../src/features/insights/period.ts';
 import { expenseFormSchema, voidReasonSchema } from '../src/features/insights/expenseValidation.ts';
 import { businessForm, receiptForm, passwordForm } from '../src/features/insights/settingsValidation.ts';
+import { queryPresentation, shouldRevealContent, shouldDrawChart, entranceDelay } from '../src/components/motion/lifecycle.ts';
+
+test('coordinated entrance offsets overlap and cap long lists', () => {
+  assert.deepEqual(['heading','toolbar','chart','secondary','recent'].map(p=>entranceDelay(p)), [0,60,360,420,480]);
+  assert.deepEqual([0,1,2,3,20].map(i=>entranceDelay('card',i)), [120,180,240,300,480]);
+});
+
+test('query presentation retains usable data on refresh and distinguishes previous filters', () => {
+  const base = {data: undefined, isPending: true, isFetching: true, isError: false};
+  assert.equal(queryPresentation(base).loading, true);
+  const cached = {...base, data: [], isPending: false};
+  assert.equal(queryPresentation(cached).loading, false);
+  assert.equal(queryPresentation(cached).refreshing, true);
+  assert.equal(queryPresentation({...cached, isError: true}).refreshFailed, true);
+  assert.equal(queryPresentation({...cached, isPlaceholderData: true}).previous, true);
+  assert.equal(queryPresentation({...base, isPending: false, isError: true}).failed, true);
+});
+
+test('content and chart entrances respect readiness and reduced motion', () => {
+  assert.equal(shouldRevealContent(true, false, false, true), true);
+  assert.equal(shouldRevealContent(false, false, false, true), false);
+  assert.equal(shouldRevealContent(true, false, true, true), false);
+  assert.equal(shouldRevealContent(true, false, false, false), false);
+  assert.equal(shouldDrawChart(false, false, false), false);
+  assert.equal(shouldDrawChart(true, false, false), true);
+  assert.equal(shouldDrawChart(true, true, false), false);
+  assert.equal(shouldDrawChart(true, false, true), false);
+});
 
 test('business, receipt and password settings validation', () => {
   const business={businessName:' HSI ',contactNumber:'',contactEmail:'owner@example.com',businessAddress:''};

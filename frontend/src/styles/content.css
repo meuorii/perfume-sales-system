@@ -7,8 +7,8 @@
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .spotlight::before { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(240px circle at var(--pointer-x, 50%) var(--pointer-y, 50%), color-mix(in srgb, var(--primary) 9%, transparent), transparent 75%); transition: opacity var(--t-spotlight) var(--ease-out); }
   .spotlight:hover::before { opacity: 1; }
-  .lift { transition: transform var(--t-card) var(--ease-out), border-color var(--t-card) var(--ease-out), box-shadow var(--t-card) var(--ease-out); }
-  .lift:hover, .lift:focus-within { transform: translateY(-3px); border-color: var(--border-strong); box-shadow: var(--shadow-md); }
+  .lift, .settings-grid > .business-panel { transition: transform var(--t-card) var(--ease-out), border-color var(--t-card) var(--ease-out), box-shadow var(--t-card) var(--ease-out); }
+  .lift:hover, .settings-grid > .business-panel:hover { transform: translateY(-2px); border-color: var(--border-strong); box-shadow: var(--shadow-md); }
 }
 .product-card { overflow: hidden; display: flex; flex-direction: column; }
 .product-stage { aspect-ratio: 1 / 1; flex-shrink: 0; background: var(--surface-elevated); position: relative; overflow: hidden; display: grid; place-items: center; border-bottom: 1px solid var(--border); }
@@ -41,7 +41,7 @@
 .product-card-editorial .product-details dd { color: var(--foreground); font-size: 14px; font-weight: 500; text-align: left; overflow-wrap: anywhere; }
 .product-card-editorial .product-footer { padding: 16px 24px; }
 .product-card-editorial .product-footer .button { padding: 0; font-size: 13px; font-weight: 500; }
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .action-reveal { opacity: .65; transition: opacity var(--t-icon) var(--ease-out), transform var(--t-icon) var(--ease-out); }
   .button:hover .action-reveal, .button:focus-visible .action-reveal { opacity: 1; transform: translateX(3px); }
 }
@@ -59,7 +59,9 @@ table { width: 100%; border-collapse: collapse; text-align: left; }
 th { background: var(--surface-elevated); font-size: 13px; color: var(--secondary-foreground); font-weight: 550; }
 th, td { padding: 12px 20px; border-bottom: 1px solid var(--divider); }
 td { height: 64px; }
-tbody tr:hover { background: var(--surface-elevated); }
+@media (hover: hover) and (pointer: fine) {
+  tbody tr:hover { background: var(--surface-elevated); }
+}
 .align-right { text-align: right; }
 .sort-button { display: inline-flex; align-items: center; gap: 6px; }
 .pagination { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 14px 0; }

@@ -1,5 +1,9 @@
 import { useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { QueryFeedback } from '../../components/ui/QueryFeedback';
+import { queryPresentation } from '../../components/motion/lifecycle';
+import { PageMotion, ToolbarMotion } from '../../components/motion/coordination';
+import { usePageReady } from '../../components/motion/pageMotion';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Package, Stack, WarningCircle, Plus, ClockCounterClockwise, PencilSimple, Archive, ArrowUUpLeft, ArrowLineDown, SlidersHorizontal, Trash } from '@phosphor-icons/react';
@@ -129,6 +133,16 @@ function StockDialog({ product: p, mode, close }: { product: Product; mode: 'res
 }
 
 type DialogMode = 'manage' | 'edit' | 'restock' | 'adjust' | 'archive' | 'restore' | 'delete';
+function ProductGrid({ products, manage, search }: { products: Product[]; manage: (product: Product) => void; search: string }) {
+  const [initialOrder] = useState(() => new Map(products.map((p, index) => [p.id, index])));
+  const [finished, setFinished] = useState(() => new Set<string>());
+  if (!products.length) return <EmptyState title={search ? 'No matching products' : 'No products'} description="Change the filters or add a product to get started." />;
+  return <div className="product-grid">{products.map(p => <ProductCard key={p.id} index={initialOrder.get(p.id)} enter={initialOrder.has(p.id) && !finished.has(p.id)}
+    onEntranceComplete={() => setFinished(old => old.has(p.id) ? old : new Set(old).add(p.id))} variant="editorial" name={p.name} volume={p.volumeMl + ' mL'}
+    image={p.imageKey ? '/api/v1/products/' + p.id + '/image?v=' + p.version : undefined} price={money(p.sellingPrice)}
+    cost={money(p.averageCost)} margin={p.averageCost === null ? '—' : money(String(Number(p.sellingPrice) - Number(p.averageCost)))}
+    stock={p.stock-p.reserved} status={stockStatus(p)} archived={!!p.archivedAt} onManage={() => manage(p)} />)}</div>;
+}
 export function Products() {
   const [search, setSearch] = useState(''); const debounced = useDebounced(search);
   const [status, setStatus] = useState('active'); const [stock, setStock] = useState('all'); const [page, setPage] = useState(1);
@@ -138,8 +152,9 @@ export function Products() {
   const [deleteConflict, setDeleteConflict] = useState<'history' | 'reservations'>();
   const mutation = useBusinessMutation();
   const list = useQuery({ queryKey: ['business','products',debounced,status,stock,page], queryFn: ({signal}) =>
-    request('/products' + queryString({ search: debounced, status, stock, page }) + (status === 'all' ? '&status=all' : ''), pageSchema(productSchema), {signal}) });
+    request('/products' + queryString({ search: debounced, status, stock, page }) + (status === 'all' ? '&status=all' : ''), pageSchema(productSchema), {signal}), placeholderData: keepPreviousData });
   const summary = useQuery({ queryKey: ['business','inventory','summary'], queryFn: ({signal}) => request('/inventory/summary',summarySchema,{signal}) });
+  const ready = usePageReady(!list.isPending);
   async function archive() {
     if (!selected || (mode !== 'archive' && mode !== 'restore')) return;
     try { await mutation.mutateAsync({path:'/products/' + selected.id + '/' + mode});
@@ -161,29 +176,26 @@ export function Products() {
       else setDeleteError(errorMessage(e));
     }
   }
-  if (history !== null) return <StockHistory initialProduct={history} onBack={() => setHistory(null)} />;
+  if (history !== null) return <PageMotion><StockHistory initialProduct={history} onBack={() => setHistory(null)} /></PageMotion>;
   return <>
     <div className="business-heading"><PageHeading title="Products & Inventory" description="Manage your perfume catalog and stock." />
-      <div className="control-row"><Button variant="outline" onClick={() => setHistory('')}><ClockCounterClockwise size={19} /> Stock history</Button>
-        <Button onClick={() => setMode('create')}><Plus size={19} /> Add product</Button></div></div>
+      <ToolbarMotion className="control-row"><Button variant="outline" onClick={() => setHistory('')}><ClockCounterClockwise size={19} /> Stock history</Button>
+        <Button onClick={() => setMode('create')}><Plus size={19} /> Add product</Button></ToolbarMotion></div>
     <div className="business-stats">
-      <StatisticsCard label="Active products" icon={Package} value={summary.data?.activeProducts} loading={summary.isPending} error={summary.isError ? errorMessage(summary.error) : undefined} spotlight />
-      <StatisticsCard label="Available stock" icon={Stack} value={summary.data?.availableStock} loading={summary.isPending} spotlight />
-      <StatisticsCard label="Out-of-stock products" icon={WarningCircle} value={summary.data?.outOfStock} loading={summary.isPending} spotlight />
+      <StatisticsCard label="Active products" icon={Package} value={summary.data?.activeProducts} loading={!ready || summary.isPending} error={summary.isError ? errorMessage(summary.error) : undefined} spotlight />
+      <StatisticsCard label="Available stock" icon={Stack} value={summary.data?.availableStock} loading={!ready || summary.isPending} spotlight />
+      <StatisticsCard label="Out-of-stock products" icon={WarningCircle} value={summary.data?.outOfStock} loading={!ready || summary.isPending} spotlight />
     </div>
-    <div className="business-toolbar">
+    <ToolbarMotion className="business-toolbar">
       <Field label="Search products" placeholder="Perfume name" value={search} onChange={e => {setSearch(e.target.value);setPage(1);}} />
       <PrecisionSelect label="Product status" value={status} onChange={v => {setStatus(v);setPage(1);}} options={[{value:'active',label:'Active'},{value:'archived',label:'Archived'},{value:'all',label:'All'}]} />
       <PrecisionSelect label="Stock status" value={stock} onChange={v => {setStock(v);setPage(1);}} options={[{value:'all',label:'All stock'},{value:'available',label:'Available'},{value:'out',label:'Out of stock'}]} />
-    </div>
-    {list.isError ? <EmptyState error title="Unable to load products" description={errorMessage(list.error)} action={<Button variant="outline" onClick={() => { void list.refetch(); }}>Retry</Button>} /> :
-      list.isPending ? <div className="product-grid">{[1,2,3].map(n => <ProductCard key={n} variant="editorial" name="" volume="" price="" cost="" margin="" stock={0} status="Available" loading />)}</div> :
-      list.data.items.length === 0 ? <EmptyState title={search ? 'No matching products' : 'No products'} description="Change the filters or add a product to get started." /> :
-      <div className="product-grid">{list.data.items.map(p => <ProductCard key={p.id} variant="editorial" name={p.name} volume={p.volumeMl + ' mL'}
-        image={p.imageKey ? '/api/v1/products/' + p.id + '/image?v=' + p.version : undefined} price={money(p.sellingPrice)}
-        cost={money(p.averageCost)} margin={p.averageCost === null ? '—' : money(String(Number(p.sellingPrice) - Number(p.averageCost)))}
-        stock={p.stock-p.reserved} status={stockStatus(p)} archived={!!p.archivedAt} onManage={() => {setSelected(p);setMode('manage');}} />)}</div>}
-    {list.data && <Pagination page={page} total={Math.ceil(list.data.total / 20)} onChange={setPage} />}
+    </ToolbarMotion>
+    <QueryFeedback query={list} label="Products" />
+    {queryPresentation(list).failed ? <EmptyState error title="Unable to load products" description={errorMessage(list.error)} action={<Button variant="outline" onClick={() => { void list.refetch(); }}>Retry</Button>} /> :
+      !ready || queryPresentation(list).loading || !list.data ? <div className="product-grid">{[1,2,3].map(n => <ProductCard key={n} variant="editorial" name="" volume="" price="" cost="" margin="" stock={0} status="Available" loading />)}</div> :
+      <ProductGrid products={list.data.items} search={search} manage={p => {setSelected(p);setMode('manage');}} />}
+    {list.data && !list.isPlaceholderData && <Pagination page={page} total={Math.ceil(list.data.total / 20)} onChange={setPage} />}
     {(mode === 'create' || mode === 'edit') && <ProductForm key={mode === 'edit' ? selected?.id : 'new'} product={mode === 'edit' ? selected : undefined} close={() => setMode(undefined)} />}
     {selected && (mode === 'restock' || mode === 'adjust') && <StockDialog product={selected} mode={mode} close={() => setMode(undefined)} />}
     {selected && mode === 'manage' && <PrecisionDialog open onOpenChange={v => {if (!v) setMode(undefined);}} title={selected.name} description={selected.volumeMl + ' mL · ' + money(selected.sellingPrice)}>

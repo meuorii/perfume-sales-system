@@ -8,6 +8,7 @@ import { SquaresFour, Package, ShoppingBag, Receipt, ChartBar, Gear, SidebarSimp
 import { BrandLogo } from './BrandLogo';
 import { ThemeControl } from '../../app/theme';
 import { HeadingReveal, indicatorSpring, structuralSpring } from '../motion/patterns';
+import { usePageMotion, usePagePart } from '../motion/pageMotion';
 import { Button, Tip } from '../ui/controls';
 
 const navigation = [
@@ -94,6 +95,10 @@ export function AppShell({ title, children, onSignOut, signingOut }: { title: st
   </Dialog.Root>;
 }
 export function PageHeading({ title, description }: { title: string; description?: string }) {
+  const page = usePageMotion();
+  const part = usePagePart('heading');
+  if (page) return <div className="page-heading" {...part}>{page.ready ? <><h1>{title}</h1>{description && <p className="muted">{description}</p>}</> :
+    <div className="heading-skeleton" aria-hidden><div className="skeleton" />{description && <div className="skeleton" />}</div>}</div>;
   return <div className="page-heading"><HeadingReveal><h1>{title}</h1></HeadingReveal>{description && <p className="muted">{description}</p>}</div>;
 }
 export function PageSection({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
