@@ -7,7 +7,7 @@ const sessionSchema = z.object({
 export type Session = z.infer<typeof sessionSchema>;
 export type LoginRequest = { email: string; password: string };
 export class ApiFailure extends Error {
-  constructor(public readonly status: number, public readonly code: string, message: string, public readonly fieldErrors: Record<string,string> = {}) {
+  constructor(public readonly status: number, public readonly code: string, message: string, public readonly fieldErrors: Record<string,string> = {}, public readonly requestId?: string) {
     super(message);
   }
 }

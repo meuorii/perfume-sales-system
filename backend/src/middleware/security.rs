@@ -3,9 +3,10 @@ use axum::{
     extract::{MatchedPath, Request, State},
     http::{Method, header::ORIGIN},
     middleware::Next,
-    response::Response,
+    response::{IntoResponse, Response},
 };
 use std::time::{Duration, Instant};
+use tracing::Instrument;
 
 pub async fn guard(
     State(state): State<AppState>,
@@ -28,9 +29,30 @@ pub async fn guard(
         .get::<MatchedPath>()
         .map(|p| p.as_str().to_owned())
         .unwrap_or_else(|| "unmatched".into());
-    let response = tokio::time::timeout(Duration::from_secs(20), next.run(request))
-        .await
-        .map_err(|_| ApiError::unavailable())?;
+    let import = matches!(
+        request.uri().path(),
+        "/api/v1/scent-guides/import/preview" | "/api/v1/scent-guides/import/commit"
+    );
+    let response = if import {
+        let reference = uuid::Uuid::new_v4();
+        async {
+            let mut response = match tokio::time::timeout(Duration::from_secs(20), next.run(request)).await {
+                Ok(response) => response,
+                Err(_) => {
+                    tracing::warn!(elapsed_ms = start.elapsed().as_millis(), "import request timed out");
+                    ApiError::unavailable().into_response()
+                }
+            };
+            if let Ok(value) = reference.to_string().parse() {
+                response.headers_mut().insert("x-request-id", value);
+            }
+            response
+        }.instrument(tracing::info_span!("import_request", operation = "scent-guide.import", request_id = %reference)).await
+    } else {
+        tokio::time::timeout(Duration::from_secs(20), next.run(request))
+            .await
+            .map_err(|_| ApiError::unavailable())?
+    };
     tracing::info!(%method, route, status = response.status().as_u16(), elapsed_ms = start.elapsed().as_millis(), "request completed");
     Ok(response)
 }

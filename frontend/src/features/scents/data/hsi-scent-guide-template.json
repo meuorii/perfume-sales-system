@@ -1,0 +1,175 @@
+{
+  "schemaVersion": 1,
+  "guides": [
+    {
+      "productName": "Y EDP",
+      "slug": "y-edp",
+      "shortDescription": "Fresh apple with a clean, slightly soapy and woody scent.",
+      "description": "A fresh, clean scent with crisp apple and aromatic sage. It has a slightly soapy, fresh-out-of-the-shower feel, followed by smooth, warm woods.",
+      "scentProfile": "Fresh, Aromatic, Woody",
+      "mainNotes": [
+        "Apple",
+        "Sage",
+        "Amberwood"
+      ],
+      "bestFor": [
+        "everyday"
+      ],
+      "weatherRating": 3,
+      "relatedSlugs": [
+        "myself",
+        "p-sixty-7"
+      ],
+      "isFeatured": true,
+      "sortOrder": 1
+    },
+    {
+      "productName": "Myself",
+      "slug": "myself",
+      "shortDescription": "Clean orange blossom with soft, warm woody notes.",
+      "description": "A clean floral scent with fresh bergamot and soft orange blossom. It has a smooth, slightly sweet floral character with a warm woody finish.",
+      "scentProfile": "Clean, Floral, Woody",
+      "mainNotes": [
+        "Orange Blossom",
+        "Bergamot",
+        "Patchouli"
+      ],
+      "bestFor": [
+        "formal-events"
+      ],
+      "weatherRating": 3,
+      "relatedSlugs": [
+        "y-edp"
+      ],
+      "isFeatured": false,
+      "sortOrder": 2
+    },
+    {
+      "productName": "P SIXTY 7",
+      "slug": "p-sixty-7",
+      "shortDescription": "Juicy pineapple with a smooth, warm woody finish.",
+      "description": "A fresh fruity scent with a bright pineapple opening. Its slightly sweet character blends with cedarwood and warm benzoin for a smooth, woody finish.",
+      "scentProfile": "Fresh, Fruity, Woody",
+      "mainNotes": [
+        "Pineapple",
+        "Cedarwood",
+        "Benzoin"
+      ],
+      "bestFor": [
+        "everyday"
+      ],
+      "weatherRating": 4,
+      "relatedSlugs": [
+        "y-edp",
+        "invictus"
+      ],
+      "isFeatured": false,
+      "sortOrder": 3
+    },
+    {
+      "productName": "Invictus",
+      "slug": "invictus",
+      "shortDescription": "Fresh marine scent with grapefruit and a sweet woody finish.",
+      "description": "A sporty, refreshing scent with a bright grapefruit opening and a cool sea-breeze feel. Slight sweetness and woody notes give it a smooth, warm finish.",
+      "scentProfile": "Aquatic, Fresh, Sweet",
+      "mainNotes": [
+        "Grapefruit",
+        "Marine Accord",
+        "Guaiac Wood"
+      ],
+      "bestFor": [
+        "everyday"
+      ],
+      "weatherRating": 5,
+      "relatedSlugs": [
+        "p-sixty-7"
+      ],
+      "isFeatured": false,
+      "sortOrder": 4
+    },
+    {
+      "productName": "Afternoon Swim",
+      "slug": "afternoon-swim",
+      "shortDescription": "Juicy orange and mandarin with a bright citrus scent.",
+      "description": "A bright citrus scent that smells like freshly peeled orange and mandarin. It has a juicy sweetness with a crisp bergamot freshness and a light spicy touch.",
+      "scentProfile": "Citrus, Fresh, Juicy",
+      "mainNotes": [
+        "Orange",
+        "Mandarin",
+        "Bergamot"
+      ],
+      "bestFor": [
+        "everyday"
+      ],
+      "weatherRating": 5,
+      "relatedSlugs": [
+        "pacific-chill"
+      ],
+      "isFeatured": false,
+      "sortOrder": 5
+    },
+    {
+      "productName": "Pacific Chill",
+      "slug": "pacific-chill",
+      "shortDescription": "Fresh fruity citrus with a cool, minty touch.",
+      "description": "A refreshing fruity scent with blackcurrant and bright citrus. Its slightly sweet fruitiness blends with mint and aromatic herbs for a light, cooling feel.",
+      "scentProfile": "Fruity, Citrus, Aromatic",
+      "mainNotes": [
+        "Blackcurrant",
+        "Citron",
+        "Mint"
+      ],
+      "bestFor": [
+        "everyday"
+      ],
+      "weatherRating": 5,
+      "relatedSlugs": [
+        "afternoon-swim"
+      ],
+      "isFeatured": true,
+      "sortOrder": 6
+    },
+    {
+      "productName": "Erba Pura",
+      "slug": "erba-pura",
+      "shortDescription": "Rich, sweet mixed fruits with creamy vanilla and white musk.",
+      "description": "A sweet, fruity scent with a bright citrus opening and rich mixed fruit notes. Vanilla and white musk add a smooth, creamy finish with a slightly powdery feel.",
+      "scentProfile": "Fruity, Sweet, Musky",
+      "mainNotes": [
+        "Mixed Fruits",
+        "Vanilla",
+        "White Musk"
+      ],
+      "bestFor": [
+        "date-night"
+      ],
+      "weatherRating": 2,
+      "relatedSlugs": [
+        "god-of-fire"
+      ],
+      "isFeatured": false,
+      "sortOrder": 7
+    },
+    {
+      "productName": "God of Fire",
+      "slug": "god-of-fire",
+      "shortDescription": "Juicy mango with warm ginger and a rich woody finish.",
+      "description": "A bold tropical scent with juicy mango and fresh lemon. Ginger adds a spicy touch, while amber and dry woods give it a warm, slightly sweet finish.",
+      "scentProfile": "Fruity, Sweet, Spicy",
+      "mainNotes": [
+        "Mango",
+        "Ginger",
+        "Lemon"
+      ],
+      "bestFor": [
+        "date-night"
+      ],
+      "weatherRating": 3,
+      "relatedSlugs": [
+        "erba-pura"
+      ],
+      "isFeatured": true,
+      "sortOrder": 8
+    }
+  ]
+}

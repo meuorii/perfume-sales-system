@@ -47,7 +47,8 @@ export async function request<T>(path: string, schema: z.ZodType<T>, options: Re
       queryClient.setQueryData(sessionKey, null);
     }
     throw new ApiFailure(response.status, error.success ? error.data.error.code : 'REQUEST_ERROR',
-      error.success ? error.data.error.message : 'The request could not be completed.', error.success ? error.data.error.fieldErrors : undefined);
+      error.success ? error.data.error.message : 'The request could not be completed.', error.success ? error.data.error.fieldErrors : undefined,
+      /^[0-9a-f-]{36}$/i.test(response.headers.get('x-request-id') ?? '') ? response.headers.get('x-request-id') ?? undefined : undefined);
   }
   const parsed = schema.safeParse(body);
   if (!parsed.success) throw new ApiFailure(502, 'INVALID_RESPONSE', 'The service returned an invalid response.');

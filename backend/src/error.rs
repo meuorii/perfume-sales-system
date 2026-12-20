@@ -52,6 +52,13 @@ impl ApiError {
             "The request is invalid.",
         )
     }
+    pub fn payload_too_large() -> Self {
+        Self::new(
+            StatusCode::PAYLOAD_TOO_LARGE,
+            "PAYLOAD_TOO_LARGE",
+            "The request is too large.",
+        )
+    }
     pub fn not_found() -> Self {
         Self::new(
             StatusCode::NOT_FOUND,

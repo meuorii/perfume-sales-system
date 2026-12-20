@@ -28,6 +28,18 @@ pub fn router() -> Router<AppState> {
         .merge(
             Router::new()
                 .route(
+                    "/scent-guides/import/preview",
+                    post(scent_guides::import::preview),
+                )
+                .route(
+                    "/scent-guides/import/commit",
+                    post(scent_guides::import::commit),
+                )
+                .layer(axum::extract::DefaultBodyLimit::max(1024 * 1024)),
+        )
+        .merge(
+            Router::new()
+                .route(
                     "/scent-guides",
                     get(scent_guides::list).post(scent_guides::create),
                 )

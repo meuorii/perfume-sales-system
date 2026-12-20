@@ -237,3 +237,31 @@ The new migration adds five guide-owned tables and an optional inquiry URL on bu
 The migration was not applied during implementation. Live Supabase, browser layout, keyboard interaction and deployment routing remain for owner verification.
 
 Rust formatting, locked check, all-target Clippy and tests passed with 39 tests passing and two disposable-database tests ignored. The opt-in business test includes guide lifecycle coverage. Frontend typecheck, lint, 23 unit tests and build passed. Eight existing lint advisories and the Vite chunk-size warning remain. No database operations or browser automation were performed.
+
+## Bulk Scent Guide Import V1
+
+The protected Scent Guides workspace includes a create-only JSON import. The bundled editable document is `frontend/src/features/scents/data/hsi-scent-guide-template.json`. It uses schema version 1 and includes eight guides, with Myself and the `myself` slug. Loading the template performs no writes.
+
+The owner opens **Scent Guides → Import JSON**, loads the HSI template, previews the matches, resolves any ambiguous or unmatched products, and imports selected ready guides. Review the resulting drafts and publish them through the existing workflow. For a custom document, paste or open a JSON file in the same workspace and preview it first.
+
+Owner-session and CSRF protection apply to `POST /api/v1/scent-guides/import/preview` and `POST /api/v1/scent-guides/import/commit`. Preview is read-only. Version 1 accepts 1–100 guides and a 1 MB request body. The server validates slugs, required descriptions and profile, up to 12 unique notes, approved occasions, weather positions 1–5, display order and up to 20 distinct related slugs.
+
+Matching uses normalized exact names of active inventory products. Ambiguous matches require a manual selection. Existing guides remain untouched, and conflicting slugs or duplicate targets prevent creation. Commit revalidates the reviewed mappings, locks selected products and creates drafts in one transaction. Related slugs resolve to existing guides or guides created in the same batch. Missing optional references produce warnings. Repeated requests with the same key are safe. Inventory, sales and publication status remain unchanged. No migration is required.
+
+Rust formatting, locked check, all-target Clippy and tests passed with 41 tests passing and two disposable-database tests ignored. Frontend typecheck, lint, 25 unit tests and build passed with eight existing lint advisories and the Vite chunk-size warning. Transactional import, repeated submission and CSRF integration coverage remains in the opt-in disposable-database test. No live guides or database changes were made during verification.
+
+## Bulk Scent Guide Import V1.1 — Commit Failure Fix
+
+The reported commit returned 503 after a successful preview. Source inspection confirms that the shared database error mapper and the 20-second request guard both returned 503. The old commit also issued sequential per-guide and per-relation queries. The actual production SQLSTATE or timeout remains unconfirmed without the corresponding runtime logs. Repository grants cover the import, including column-level UPDATE for product row locks.
+
+The import now batches inserts for guides and their relationships in one transaction, retains product locks and the idempotency claim, and classifies SQL errors by SQLSTATE. Import responses include an `x-request-id` for correlation with stage timings and sanitized server diagnostics. Conflicts require revalidation; availability failures preserve the reviewed request and retry key. A repeated committed request reports that it was already processed. Failed transactions roll back the claim and all writes.
+
+### Read-only diagnosis
+
+After restarting the backend with the updated code, retry the reviewed import and locate the response's request reference in backend logs. The last started stage and SQLSTATE identify a timeout, privilege failure or schema problem. No credentials or request bodies are logged. Run `backend/ops/diagnose-scent-guide-import.sql` in an authorized SQL session to inspect effective privileges. The script shows both the connected role and `hsi_app` when present. Product row locking requires SELECT and UPDATE on at least one column.
+
+If the checks confirm grant drift, review pending migrations and use the existing authorized administrative configuration from `backend` with `cargo run --locked --bin migrate -- --apply`. This applies pending migrations and re-applies the repository's restricted runtime grants. Review the target and pending migrations first. The current grant script already grants the required privileges, so no new migration or grant changes are included. PostgreSQL grants take effect immediately. Restart the backend to load the code changes.
+
+Open **Scent Guides → Import JSON → Load HSI Template → Preview Import → Import 8 Guides**, then review the drafts. Retry an availability failure in the same workspace to retain the key. Revalidate after a conflict. No live Supabase import or permission changes were performed during development.
+
+Rust formatting, locked check, all-target Clippy and tests passed with 43 tests passing and two disposable-database tests ignored. Frontend typecheck, lint and 26 unit tests passed with eight existing lint advisories. The isolated body-limit test exercised the bundled commit payload. The opt-in database test covers eight drafts, relationships, replay and claim rollback, but was not run without a designated disposable database.

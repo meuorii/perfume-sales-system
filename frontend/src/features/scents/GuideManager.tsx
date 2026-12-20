@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useBlocker } from 'react-router';
-import { ArrowDown, ArrowUp, Plus, X } from '@phosphor-icons/react';
+import { ArrowDown, ArrowUp, FileArrowUp, Plus, X } from '@phosphor-icons/react';
 import { Button, Field, TextArea } from '../../components/ui/controls';
 import { PageHeading } from '../../components/layout/AppShell';
 import { PrecisionDialog, notify } from '../../components/ui/overlays';
@@ -9,6 +9,7 @@ import { ApiFailure, errorMessage } from '../auth/api';
 import { pageSchema, productSchema, queryString, request, useBusinessMutation } from '../business/api';
 import { occasions, guidePageSchema, guideSchema, type Guide, type Scent, validateGuide, weatherLabels } from './model';
 import { ScentCard, ScentPresentation } from './presentation';
+import { GuideImport } from './GuideImport';
 import '../../styles/scents.css';
 
 type Draft = Pick<Guide, 'productId'|'slug'|'shortDescription'|'description'|'scentProfile'|'weatherRating'|'mainNotes'|'bestFor'|'relatedIds'|'isFeatured'|'sortOrder'> & { version: number | null };
@@ -167,6 +168,7 @@ function GuideEditor({ guide, onClose }: { guide?: Guide; onClose: () => void })
 
 export function GuideManager() {
   const [editing,setEditing] = useState<Guide | 'new' | null>(null);
+  const [importing,setImporting] = useState(false);
   const [deleting,setDeleting] = useState<Guide | null>(null);
   const [search,setSearch] = useState(''), [status,setStatus] = useState(''), [bestFor,setBestFor] = useState(''), [page,setPage] = useState(1);
   const actions = useGuideActions();
@@ -179,10 +181,12 @@ export function GuideManager() {
       setDeleting(null);
     } catch (e) { notify('error',errorMessage(e),e instanceof ApiFailure ? Object.values(e.fieldErrors).join(' ') : undefined); }
   }
+  if (importing) return <GuideImport onClose={() => setImporting(false)} />;
   if (editing) return <GuideEditor key={editing === 'new' ? 'new' : editing.id} guide={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />;
   return <>
     <PageHeading title="Scent Guides" description="Manage the public fragrance collection." />
-    <div className="guide-editor-actions"><Button onClick={() => setEditing('new')}><Plus size={18} /> Create Guide</Button></div>
+    <div className="guide-editor-actions"><Button variant="outline" onClick={() => setImporting(true)}><FileArrowUp size={18} /> Import JSON</Button>
+      <Button onClick={() => setEditing('new')}><Plus size={18} /> Create Guide</Button></div>
     <div className="guide-counts">{(['published','draft','featured'] as const).map(k => <div key={k}><span>{k}</span><strong>{guides.data?.counts[k] ?? '—'}</strong></div>)}</div>
     <div className="catalog-filters">
       <label>Search<input value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} /></label>

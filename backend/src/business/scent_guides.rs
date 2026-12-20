@@ -7,6 +7,8 @@ use sqlx::types::Json as SqlJson;
 use std::collections::HashSet;
 use uuid::Uuid;
 
+pub mod import;
+
 const OCCASIONS: [&str; 4] = ["everyday", "date-night", "formal-events", "evening"];
 const PUBLIC_FROM: &str = " FROM hsi.scent_guides g JOIN hsi.products p ON p.id=g.product_id
  WHERE g.status='published' AND p.archived_at IS NULL";

@@ -113,6 +113,8 @@ async fn routes_without_database() {
         ("GET", "/api/v1/settings/business"),
         ("GET", "/api/v1/scent-guides"),
         ("POST", "/api/v1/scent-guides"),
+        ("POST", "/api/v1/scent-guides/import/preview"),
+        ("POST", "/api/v1/scent-guides/import/commit"),
         ("PATCH", "/api/v1/settings/inquiry"),
         (
             "DELETE",

@@ -873,5 +873,176 @@ async fn inventory_and_sale_lifecycle() {
             .await
             .is_err()
     );
+    let a = products::create(owner(), State(state.clone()), ApiJson(create_unused()))
+        .await
+        .unwrap()
+        .0;
+    let b = products::create(owner(), State(state.clone()), ApiJson(create_unused()))
+        .await
+        .unwrap()
+        .0;
+    let guide = |slug: &str, related: &str| {
+        serde_json::json!({
+            "productName":"Unused", "slug":slug, "shortDescription":"Short", "description":"Full",
+            "scentProfile":"Fresh", "mainNotes":["Apple"], "bestFor":["everyday"],
+            "weatherRating":3, "relatedSlugs":[related], "isFeatured":false, "sortOrder":1
+        })
+    };
+    let document = serde_json::json!({"schemaVersion":1,"guides":[guide("bulk-a","bulk-b"),guide("bulk-b","bulk-a")]});
+    let mappings = serde_json::json!({"0":a.id,"1":b.id});
+    let preview: scent_guides::import::PreviewRequest =
+        serde_json::from_value(serde_json::json!({"document":document,"mappings":mappings}))
+            .unwrap();
+    let preview = scent_guides::import::preview(owner(), State(state.clone()), ApiJson(preview))
+        .await
+        .unwrap()
+        .0;
+    assert_eq!(
+        serde_json::to_value(preview).unwrap()["summary"]["ready"],
+        2
+    );
+    let key = Uuid::new_v4();
+    let payload =
+        serde_json::json!({"document":document,"mappings":mappings,"selected":[0,1],"key":key});
+    let run = |value: serde_json::Value| {
+        serde_json::from_value::<scent_guides::import::CommitRequest>(value).unwrap()
+    };
+    let result =
+        scent_guides::import::commit(owner(), State(state.clone()), ApiJson(run(payload.clone())))
+            .await
+            .unwrap()
+            .0;
+    assert_eq!(
+        serde_json::to_value(result).unwrap()["created"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+    let retry =
+        scent_guides::import::commit(owner(), State(state.clone()), ApiJson(run(payload.clone())))
+            .await
+            .unwrap()
+            .0;
+    assert_eq!(
+        serde_json::to_value(retry).unwrap()["created"]
+            .as_array()
+            .unwrap()
+            .len(),
+        0
+    );
+    let links: i64 = sqlx::query_scalar("SELECT count(*) FROM hsi.scent_guide_related r JOIN hsi.scent_guides g ON g.id=r.guide_id WHERE g.slug IN ('bulk-a','bulk-b')")
+        .fetch_one(&pool).await.unwrap();
+    assert_eq!(links, 2);
+    let mut changed = payload.clone();
+    changed["selected"] = serde_json::json!([0]);
+    assert_eq!(
+        scent_guides::import::commit(owner(), State(state.clone()), ApiJson(run(changed)))
+            .await
+            .err()
+            .unwrap()
+            .status,
+        StatusCode::CONFLICT
+    );
+    let failed_key = Uuid::new_v4();
+    let mut failed = payload;
+    failed["key"] = serde_json::json!(failed_key);
+    assert_eq!(
+        scent_guides::import::commit(owner(), State(state.clone()), ApiJson(run(failed)))
+            .await
+            .err()
+            .unwrap()
+            .status,
+        StatusCode::CONFLICT
+    );
+    let claim_count: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM hsi.operation_keys WHERE operation='scent-guide.import' AND key=$1",
+    )
+    .bind(failed_key)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(claim_count, 0);
+    let bundled: serde_json::Value = serde_json::from_str(include_str!(
+        "../../frontend/src/features/scents/data/hsi-scent-guide-template.json"
+    ))
+    .unwrap();
+    let mut mappings = serde_json::Map::new();
+    for (index, g) in bundled["guides"].as_array().unwrap().iter().enumerate() {
+        let mut input = create_unused();
+        input.product.name = g["productName"].as_str().unwrap().to_owned();
+        let product = products::create(owner(), State(state.clone()), ApiJson(input))
+            .await
+            .unwrap()
+            .0;
+        mappings.insert(index.to_string(), serde_json::json!(product.id));
+    }
+    let batch = serde_json::json!({"document":bundled,"mappings":mappings,"selected":[0,1,2,3,4,5,6,7],"key":Uuid::new_v4()});
+    let result = scent_guides::import::commit(owner(), State(state.clone()), ApiJson(run(batch)))
+        .await
+        .unwrap()
+        .0;
+    assert_eq!(
+        serde_json::to_value(result).unwrap()["created"]
+            .as_array()
+            .unwrap()
+            .len(),
+        8
+    );
+    let counts: (i64,i64,i64,i64) = sqlx::query_as(
+        "WITH g AS (SELECT id FROM hsi.scent_guides WHERE slug IN ('y-edp','myself','p-sixty-7','invictus','afternoon-swim','pacific-chill','erba-pura','god-of-fire') AND status='draft')
+         SELECT (SELECT count(*) FROM g), (SELECT count(*) FROM hsi.scent_guide_notes WHERE guide_id IN (SELECT id FROM g)),
+         (SELECT count(*) FROM hsi.scent_guide_occasions WHERE guide_id IN (SELECT id FROM g)),
+         (SELECT count(*) FROM hsi.scent_guide_related WHERE guide_id IN (SELECT id FROM g))"
+    ).fetch_one(&pool).await.unwrap();
+    assert_eq!(counts, (8, 24, 8, 10));
+    // A relation failure after guide insertion must roll back the guide and claim.
+    let product = products::create(owner(), State(state.clone()), ApiJson(create_unused()))
+        .await
+        .unwrap()
+        .0;
+    let mut failing = serde_json::json!({
+        "document":{"schemaVersion":1,"guides":[guide("rollback-scent","missing-scent")]},
+        "mappings":{"0":product.id},"selected":[0],"key":Uuid::new_v4()
+    });
+    failing["document"]["guides"][0]["mainNotes"] = serde_json::json!(["RollbackTest"]);
+    sqlx::query("ALTER TABLE hsi.scent_guide_notes ADD CONSTRAINT test_reject_note CHECK (note_name <> 'RollbackTest') NOT VALID")
+        .execute(&pool).await.unwrap();
+    assert!(
+        scent_guides::import::commit(owner(), State(state.clone()), ApiJson(run(failing.clone())))
+            .await
+            .is_err()
+    );
+    let remaining: i64 = sqlx::query_scalar(
+        "SELECT (SELECT count(*) FROM hsi.scent_guides WHERE slug='rollback-scent') +
+                (SELECT count(*) FROM hsi.operation_keys WHERE operation='scent-guide.import' AND key=$1)"
+    ).bind(Uuid::parse_str(failing["key"].as_str().unwrap()).unwrap()).fetch_one(&pool).await.unwrap();
+    assert_eq!(remaining, 0);
+    sqlx::query("ALTER TABLE hsi.scent_guide_notes DROP CONSTRAINT test_reject_note")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let (first, second) = tokio::join!(
+        scent_guides::import::commit(owner(), State(state.clone()), ApiJson(run(failing.clone()))),
+        scent_guides::import::commit(owner(), State(state.clone()), ApiJson(run(failing)))
+    );
+    let first = serde_json::to_value(first.unwrap().0).unwrap();
+    let second = serde_json::to_value(second.unwrap().0).unwrap();
+    assert_ne!(first["alreadyProcessed"], second["alreadyProcessed"]);
+    for path in ["preview", "commit"] {
+        let response = application(state.clone())
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri(format!("/api/v1/scent-guides/import/{path}"))
+                    .header("origin", "http://localhost:5173")
+                    .header("cookie", format!("hsi_session={token}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    }
     pool.close().await;
 }

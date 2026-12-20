@@ -19,7 +19,13 @@ impl<S: Send + Sync, T: DeserializeOwned> FromRequest<S> for ApiJson<T> {
         Json::<T>::from_request(request, state)
             .await
             .map(|Json(value)| Self(value))
-            .map_err(|_| ApiError::invalid())
+            .map_err(|e| {
+                if e.status() == axum::http::StatusCode::PAYLOAD_TOO_LARGE {
+                    ApiError::payload_too_large()
+                } else {
+                    ApiError::invalid()
+                }
+            })
     }
 }
 pub struct ApiPath<T>(pub T);
@@ -134,9 +140,27 @@ pub async fn claim(
     payload: &[u8],
     proposed: Uuid,
 ) -> Result<Option<Uuid>, ApiError> {
+    claim_checked(tx, operation, key, payload, proposed)
+        .await
+        .map_err(|e| match e {
+            ClaimError::Database(e) => db(e),
+            ClaimError::Conflict => conflict(),
+        })
+}
+pub enum ClaimError {
+    Database(sqlx::Error),
+    Conflict,
+}
+pub async fn claim_checked(
+    tx: &mut Tx<'_>,
+    operation: &str,
+    key: Uuid,
+    payload: &[u8],
+    proposed: Uuid,
+) -> Result<Option<Uuid>, ClaimError> {
     let fingerprint = Sha256::digest(payload).to_vec();
     let inserted = sqlx::query("INSERT INTO hsi.operation_keys(operation,key,fingerprint,result_id) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING")
-        .bind(operation).bind(key).bind(&fingerprint).bind(proposed).execute(&mut **tx).await.map_err(db)?.rows_affected();
+        .bind(operation).bind(key).bind(&fingerprint).bind(proposed).execute(&mut **tx).await.map_err(ClaimError::Database)?.rows_affected();
     if inserted == 1 {
         return Ok(None);
     }
@@ -147,9 +171,9 @@ pub async fn claim(
     .bind(key)
     .fetch_one(&mut **tx)
     .await
-    .map_err(db)?;
+    .map_err(ClaimError::Database)?;
     if stored != fingerprint {
-        return Err(conflict());
+        return Err(ClaimError::Conflict);
     }
     Ok(Some(id))
 }
