@@ -71,4 +71,5 @@ pub fn router() -> Router<AppState> {
         .route("/sales/{id}/void", post(sales::void_sale))
         .route("/sales/{id}/receipt", get(receipts::metadata))
         .route("/sales/{id}/receipt.pdf", get(receipts::pdf))
+        .route("/sales/{id}/receipt.png", get(receipts::png))
 }

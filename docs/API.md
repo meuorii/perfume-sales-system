@@ -52,7 +52,7 @@ All routes below require the owner session. Mutations also require the exact Ori
 | GET, POST | /sales | Search or create a pending or completed sale |
 | GET, PATCH | /sales/{id} | Read or edit a pending sale |
 | POST | /sales/{id}/complete, /sales/{id}/cancel, /sales/{id}/void | Transition a sale |
-| GET | /sales/{id}/receipt, /sales/{id}/receipt.pdf | Receipt metadata and authenticated PDF |
+| GET | /sales/{id}/receipt, /sales/{id}/receipt.pdf, /sales/{id}/receipt.png | Receipt metadata and authenticated PDF or PNG |
 | POST | /storage/retry-cleanup | Retry eligible unreferenced image cleanup |
 
 Product search accepts `search`, `status` (active, archived, all) and `stock` (available, out; both select active products). Movement filters include `product`, `kind`, `from` and `to`. Sales accept `search`, `status`, `payment`, `from` and `to`.
@@ -83,6 +83,14 @@ Expense filters include `search`, `category`, `status`, `from` and `to`. Create 
 
 Recognized revenue is the completed sale total after discounts. COGS uses historical unit costs and quantities. Product revenue is allocated proportionally in cents with deterministic largest-remainder distribution. Voids are excluded from current recognized totals for the original completion period. Inventory includes archived and reserved on-hand stock and reports completeness. Receipt display settings are snapshotted on completion. Account password changes use the existing authentication endpoint and invalidate the current session.
 
+
+## Receipt exports
+
+The authenticated receipt endpoints return historical sale and business snapshots for completed or voided sales. `GET /sales/{id}/receipt` returns the receipt data. `GET /sales/{id}/receipt.pdf` returns an inline 80 mm PDF. `GET /sales/{id}/receipt.png?part=1` returns an attachment with `Content-Type: image/png`, `Cache-Control: private, no-store` and an `X-Receipt-Parts` count. The part parameter defaults to 1. Request each part from 1 through the count for the complete image export. Invalid parts are rejected.
+
+PNG output is rendered at approximately 300 DPI (945 pixels wide). Each part contains up to four measured PDF pages, approximately 11,300 pixels high at most. Two raster exports can run concurrently; excess requests receive a retryable rate-limit response. PNG parts preserve all content in order. PDF remains available for printing and sharing long receipts.
+
+For thermal printing, select 80 mm paper, actual size or 100% scale, and disable browser headers and footers. Printer driver settings can vary.
 
 ## Permanent product deletion
 

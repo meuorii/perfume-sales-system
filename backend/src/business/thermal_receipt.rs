@@ -4,10 +4,17 @@ use crate::error::ApiError;
 use genpdf::{Context, Element, Mm, Position, RenderResult, Size, fonts, style};
 use lopdf::{Dictionary, Document as Pdf, Object, Stream, dictionary};
 
-const WIDTH: f64 = 70.0; // 80 mm paper, 5 mm margins
+mod raster;
+pub(super) use raster::render_png;
+
+const SIDE_MARGIN: f64 = 4.5;
+const WIDTH: f64 = 80.0 - 2.0 * SIDE_MARGIN;
 const MAX_CONTENT: f64 = 228.0;
 const CANVAS_HEIGHT: f64 = 240.0;
 const PT_PER_MM: f64 = 72.0 / 25.4;
+const LOGO_SIZE: f64 = 20.0;
+const LOGO_TOP: f64 = 6.0;
+const PAGE_EXTRA_HEIGHT: f64 = 11.0; // 5 mm top margin + 6 mm bottom padding
 const LOGO: &[u8] = include_bytes!("../../assets/receipt/hsi-logo-thermal.gray");
 const LOGO_PIXELS: i64 = 384;
 
@@ -116,7 +123,7 @@ impl Layout {
     }
 
     fn line_height(style: style::Style) -> f64 {
-        f64::from(style.font_size()) * 25.4 / 72.0 * 1.45
+        f64::from(style.font_size()) * 25.4 / 72.0 * 1.5
     }
 
     fn line(&mut self, text: String, style: style::Style, align: genpdf::Alignment) {
@@ -187,6 +194,70 @@ impl Layout {
             self.paragraph(value, style, genpdf::Alignment::Right);
         }
     }
+
+    // References share a label column when they fit. Long identifiers use
+    // the full printable width on subsequent lines.
+    fn reference(&mut self, label: &str, value: &str, style: style::Style) {
+        let column = 10.7;
+        if self.width(label, style) + 0.3 <= column
+            && !value.contains('\n')
+            && column + self.width(value, style) <= WIDTH
+        {
+            let height = Self::line_height(style);
+            self.space(height);
+            let page = self.page();
+            let y = page.height;
+            for (x, text) in [(0.0, label), (column, value)] {
+                page.marks.push(Mark::Text {
+                    x,
+                    y,
+                    text: text.into(),
+                    size: style.font_size(),
+                    bold: style.is_bold(),
+                });
+            }
+            page.height += height;
+        } else {
+            self.paragraph(label, style, genpdf::Alignment::Left);
+            self.paragraph(value, style, genpdf::Alignment::Left);
+        }
+    }
+
+    // Set the volume after the final name line when there is room.
+    fn scent(&mut self, name: &str, volume: i32) {
+        let strong = text_style(11, true);
+        let small = text_style(9, false);
+        let mut lines = self.wrap(name, strong);
+        let last = lines.pop().unwrap_or_default();
+        for line in lines {
+            self.line(line, strong, genpdf::Alignment::Left);
+        }
+        let volume = format!(" · {volume} mL");
+        let name_width = self.width(&last, strong);
+        if name_width + self.width(&volume, small) <= WIDTH {
+            let height = Self::line_height(strong);
+            self.space(height);
+            let page = self.page();
+            let y = page.height;
+            for (x, text, style) in [(0.0, last, strong), (name_width, volume, small)] {
+                page.marks.push(Mark::Text {
+                    x,
+                    y: y + f64::from(11 - style.font_size()) * 25.4 / 72.0,
+                    text,
+                    size: style.font_size(),
+                    bold: style.is_bold(),
+                });
+            }
+            page.height += height;
+        } else {
+            self.line(last, strong, genpdf::Alignment::Left);
+            self.paragraph(
+                volume.trim_start_matches(" · "),
+                small,
+                genpdf::Alignment::Left,
+            );
+        }
+    }
 }
 
 fn money(value: rust_decimal::Decimal) -> String {
@@ -198,9 +269,9 @@ fn plan(r: &Receipt) -> Result<Vec<Page>, ApiError> {
     let mut l = Layout::new()?;
     let normal = text_style(10, false);
     let small = text_style(9, false);
-    let strong = text_style(11, true);
+    let reference = text_style(8, false);
     l.page().height = 24.0; // reserved for the embedded logo
-    l.paragraph(&r.display.business_name, text_style(12, true), Center);
+    l.paragraph(&r.display.business_name, text_style(13, true), Center);
     l.paragraph("SALES ACKNOWLEDGMENT", small, Center);
     for contact in [
         &r.display.address,
@@ -216,43 +287,50 @@ fn plan(r: &Receipt) -> Result<Vec<Page>, ApiError> {
         l.gap(1.0);
         l.paragraph("VOIDED", text_style(13, true), Center);
     }
+    l.gap(2.5);
     l.rule();
     for (label, value) in [
         ("Receipt", r.reference.as_str()),
         ("Sale", r.sale_reference.as_str()),
     ] {
-        l.paragraph(label, small, Left);
-        l.paragraph(value, small, Left);
+        l.reference(label, value, reference);
     }
     let manila = r.completed_at + chrono::Duration::hours(8);
     l.pair("Date", &manila.format("%b %d, %Y").to_string(), small);
     l.pair("Time", &manila.format("%-I:%M %p").to_string(), small);
+    l.gap(2.5);
     l.rule();
-    for item in &r.items {
-        let names = l.wrap(&item.name, strong);
-        let estimate = names.len() as f64 * Layout::line_height(strong)
-            + 2.0 * Layout::line_height(normal)
-            + 2.0;
+    l.paragraph("Scent Purchases", normal.bold(), Left);
+    l.gap(1.5);
+    for (index, item) in r.items.iter().enumerate() {
+        if index > 0 {
+            l.gap(4.0);
+        }
+        let estimate = l.wrap(&item.name, text_style(11, true)).len() as f64
+            * Layout::line_height(text_style(11, true))
+            + Layout::line_height(small)
+            + 1.5
+            + Layout::line_height(normal);
         if estimate <= MAX_CONTENT {
             l.space(estimate);
         }
-        for name in names {
-            l.line(name, strong, Left);
-        }
-        l.paragraph(&format!("{} mL", item.volume_ml), small, Left);
+        l.scent(&item.name, item.volume_ml);
+        l.gap(1.5);
         l.pair(
             &format!("{} × {}", item.quantity, money(item.unit_price)),
             &money(item.subtotal),
             normal,
         );
-        l.gap(2.0);
     }
+    l.gap(2.0);
     l.rule();
     l.pair("Subtotal", &money(r.subtotal), normal);
     l.pair("Discount", &money(r.discount), normal);
+    l.gap(1.5);
     l.rule();
-    l.pair("TOTAL", &money(r.total), text_style(14, true));
-    l.gap(2.0);
+    l.gap(1.5);
+    l.pair("TOTAL", &money(r.total), text_style(15, true));
+    l.gap(3.0);
     let method = match r.payment_method.as_str() {
         "cash" => "Cash".to_owned(),
         "gcash" => "GCash".to_owned(),
@@ -270,14 +348,14 @@ fn plan(r: &Receipt) -> Result<Vec<Page>, ApiError> {
         l.paragraph("Payment reference", small, Left);
         l.paragraph(v, small, Left);
     }
-    l.rule();
+    l.gap(5.0);
     let footer = r
         .display
         .footer
         .as_deref()
         .filter(|v| !v.trim().is_empty())
         .unwrap_or("Thank you for your purchase!");
-    l.paragraph(footer, normal, Center);
+    l.paragraph(footer, small, Center);
     Ok(l.pages)
 }
 
@@ -336,7 +414,7 @@ impl Element for PageElement {
             }
         }
         Ok(RenderResult {
-            size: Size::new(70, height),
+            size: Size::new(WIDTH as f32, height),
             has_more: false,
         })
     }
@@ -344,12 +422,12 @@ impl Element for PageElement {
 
 pub(super) fn render(r: &Receipt) -> Result<Vec<u8>, ApiError> {
     let pages = plan(r)?;
-    let heights: Vec<f64> = pages.iter().map(|p| p.height + 10.0).collect();
+    let heights: Vec<f64> = pages.iter().map(|p| p.height + PAGE_EXTRA_HEIGHT).collect();
     let mut doc = genpdf::Document::new(family()?);
     doc.set_title("HSI Sales Acknowledgment");
     doc.set_paper_size((80, CANVAS_HEIGHT as f32));
     let mut margins = genpdf::SimplePageDecorator::new();
-    margins.set_margins(5);
+    margins.set_margins(genpdf::Margins::vh(5, Mm::from(SIDE_MARGIN as f32)));
     doc.set_page_decorator(margins);
     for (index, page) in pages.into_iter().enumerate() {
         if index != 0 {
@@ -405,10 +483,10 @@ fn finish_pdf(bytes: &[u8], heights: &[f64]) -> Result<Vec<u8>, ApiError> {
             let resources_id = pdf.add_object(resources);
             let content = format!(
                 "q {:.5} 0 0 {:.5} {:.5} {:.5} cm /HSILogo Do Q\n",
-                22.0 * PT_PER_MM,
-                22.0 * PT_PER_MM,
-                29.0 * PT_PER_MM,
-                top - 27.0 * PT_PER_MM
+                LOGO_SIZE * PT_PER_MM,
+                LOGO_SIZE * PT_PER_MM,
+                (80.0 - LOGO_SIZE) / 2.0 * PT_PER_MM,
+                top - (LOGO_TOP + LOGO_SIZE) * PT_PER_MM
             );
             let overlay = pdf.add_object(Stream::new(Dictionary::new(), content.into_bytes()));
             let mut contents: Vec<Object> = pdf
@@ -499,6 +577,9 @@ mod tests {
     #[test]
     fn snapshot_values_and_optional_fields_are_preserved() {
         let mut receipt = sample();
+        let json = serde_json::to_value(&receipt).unwrap();
+        assert_eq!(json["items"][0]["unitPrice"], "320");
+        assert_eq!(json["total"], "640");
         let normal = text(&plan(&receipt).unwrap());
         for value in [
             "HSI Motivational Perfumes",
@@ -541,6 +622,53 @@ mod tests {
         assert!(!text.contains("Change"));
         receipt.payment_method = "bank".into();
         assert!(self::text(&plan(&receipt).unwrap()).contains("Bank transfer"));
+    }
+
+    #[test]
+    fn editorial_rows_fit_and_long_values_remain_complete() {
+        let mut receipt = sample();
+        receipt.reference = "R-354BB7CCF33E4EE5904C6CFE5BF6020C".into();
+        receipt.sale_reference = "S-354BB7CCF33E4EE5904C6CFE5BF6020C".into();
+        let pages = plan(&receipt).unwrap();
+        let marks = &pages[0].marks;
+        let position = |value: &str| {
+            marks
+                .iter()
+                .find_map(|mark| match mark {
+                    Mark::Text { x, y, text, .. } if text == value => Some((*x, *y)),
+                    _ => None,
+                })
+                .unwrap()
+        };
+        assert_eq!(position("Receipt").1, position(&receipt.reference).1);
+        assert_eq!(position("Sale").1, position(&receipt.sale_reference).1);
+        assert!(position(&receipt.reference).0 > position("Receipt").0);
+        assert!(position(" · 50 mL").0 > position(&receipt.items[0].name).0);
+        assert!(text(&pages).contains("Scent Purchases"));
+
+        receipt.reference = format!("R-{}", "ABC123".repeat(40));
+        let pages = plan(&receipt).unwrap();
+        let layout = Layout::new().unwrap();
+        assert_eq!(
+            layout
+                .wrap(&receipt.reference, text_style(8, false))
+                .concat(),
+            receipt.reference
+        );
+        for page in pages {
+            for mark in page.marks {
+                if let Mark::Text {
+                    x,
+                    text,
+                    size,
+                    bold,
+                    ..
+                } = mark
+                {
+                    assert!(x + layout.width(&text, text_style(size, bold)) <= WIDTH + 0.01);
+                }
+            }
+        }
     }
 
     #[test]
@@ -658,6 +786,48 @@ mod tests {
                 });
             }
             std::fs::write(dir.join("long.pdf"), render(&long).unwrap()).unwrap();
+        }
+    }
+
+    #[test]
+    fn png_uses_full_planned_pages_and_bounded_parts() {
+        let mut receipt = sample();
+        let (short, count) = render_png(&receipt, 1).unwrap();
+        assert_eq!(count, 1);
+        let image = image::load_from_memory(&short).unwrap().to_luma8();
+        assert_eq!(image.width(), 945);
+        let expected_height =
+            ((plan(&receipt).unwrap()[0].height + PAGE_EXTRA_HEIGHT) * 300.0 / 25.4).round() as u32;
+        assert!((i64::from(image.height()) - i64::from(expected_height)).abs() <= 1);
+        assert_eq!(image.get_pixel(0, 0).0[0], 255);
+        assert!((60..320).any(|y| (340..600).any(|x| image.get_pixel(x, y).0[0] < 100)));
+        assert!(render_png(&receipt, 0).is_err());
+        assert!(render_png(&receipt, 2).is_err());
+        for _ in 0..100 {
+            receipt.items.push(ReceiptItem {
+                name: "Long perfume name with special edition".into(),
+                volume_ml: 100,
+                quantity: 3,
+                unit_price: Decimal::from(320),
+                subtotal: Decimal::from(960),
+            });
+        }
+        let (last, parts) = render_png(&receipt, 1).unwrap();
+        assert!(parts > 1);
+        let first = image::load_from_memory(&last).unwrap().to_luma8();
+        assert!(first.height() <= 11300);
+        let (last, _) = render_png(&receipt, parts).unwrap();
+        assert!(image::load_from_memory(&last).unwrap().height() > 0);
+        assert!(render_png(&receipt, parts + 1).is_err());
+        if let Some(dir) = std::env::var_os("HSI_RECEIPT_TEST_PDF_DIR") {
+            let dir = std::path::PathBuf::from(dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(dir.join("short.png"), short).unwrap();
+            std::fs::write(
+                dir.join("long-part-1.png"),
+                render_png(&receipt, 1).unwrap().0,
+            )
+            .unwrap();
         }
     }
 }

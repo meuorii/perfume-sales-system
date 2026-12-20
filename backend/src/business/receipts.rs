@@ -4,12 +4,12 @@ use super::settings::Snapshot;
 use crate::{app::AppState, error::ApiError, middleware::authentication::Authenticated};
 use axum::{
     Json,
-    extract::State,
+    extract::{Query, State},
     http::{HeaderValue, header},
     response::{IntoResponse, Response},
 };
 use rust_decimal::Decimal;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 #[derive(Serialize)]
@@ -111,6 +111,56 @@ pub async fn pdf(
                 HeaderValue::from_static("application/pdf"),
             ),
             (header::CONTENT_DISPOSITION, disposition),
+        ],
+        bytes,
+    )
+        .into_response())
+}
+
+#[derive(Deserialize)]
+pub struct ImagePart {
+    #[serde(default = "first_part")]
+    part: usize,
+}
+
+fn first_part() -> usize {
+    1
+}
+
+// Bound concurrent raster allocations across all authenticated requests.
+static PNG_SLOTS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
+
+pub async fn png(
+    _: Authenticated,
+    State(s): State<AppState>,
+    ApiPath(id): ApiPath<Uuid>,
+    Query(part): Query<ImagePart>,
+) -> Result<Response, ApiError> {
+    let receipt = load(&s.0.pool, id).await?;
+    let permit = PNG_SLOTS.try_acquire().map_err(|_| ApiError::limited(2))?;
+    let (bytes, parts) = tokio::task::spawn_blocking(move || {
+        let _permit = permit;
+        super::thermal_receipt::render_png(&receipt, part.part)
+    })
+    .await
+    .map_err(|_| ApiError::internal())??;
+    let disposition = HeaderValue::from_str(&format!(
+        "attachment; filename=\"hsi-receipt-{id}-part-{}.png\"",
+        part.part
+    ))
+    .map_err(|_| ApiError::internal())?;
+    Ok((
+        [
+            (header::CONTENT_TYPE, HeaderValue::from_static("image/png")),
+            (header::CONTENT_DISPOSITION, disposition),
+            (
+                header::CACHE_CONTROL,
+                HeaderValue::from_static("private, no-store"),
+            ),
+            (
+                axum::http::HeaderName::from_static("x-receipt-parts"),
+                HeaderValue::from_str(&parts.to_string()).map_err(|_| ApiError::internal())?,
+            ),
         ],
         bytes,
     )

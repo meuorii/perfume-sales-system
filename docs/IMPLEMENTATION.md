@@ -213,3 +213,17 @@ verification remain pending.
 Base UI treats page dialogs as nested beneath the navigation dialog root in AppShell and suppresses their backdrops by default. The shared dialog now explicitly renders its backdrop. Navigation uses the same viewport backdrop styling. A server-rendered composition test verifies one backdrop and a popup under a closed parent root using an inline portal adapter.
 
 Frontend typecheck, lint, 15 unit tests and production build passed. Eight existing lint advisories and the Vite large-chunk warning remain. Live visual checks of focus, blur and responsive behavior remain pending. No browser automation or database operations were run.
+
+## Receipt Studio V2
+
+The receipt dialog displays a native, scrollable 80 mm paper preview using authenticated historical receipt data. PDF and PNG exports use the same measured backend page layout, embedded Geist typography and monochrome HSI artwork. The preview uses the same values and ordering, with browser font metrics and wrapping that can differ slightly from the PDF. It remains white in either theme.
+
+PDF pages grow with their content up to 238 mm. PNG export rasterizes the measured pages at approximately 300 DPI and splits exceptionally long receipts into numbered parts of up to four pages. Printing opens the authenticated receipt PDF in an isolated frame, with an Open PDF fallback for viewers that require their own print control. See [API](API.md) for export limits and printer settings.
+
+The PNG renderer uses `rusttype`, already present in the lockfile through genpdf, as a direct dependency to rasterize the same font metrics. Rust formatting, locked check, all-target Clippy and tests passed with two database tests ignored. Frontend typecheck, lint, 19 unit tests and build passed. Eight existing lint advisories and the Vite chunk-size warning remain. Synthetic PDF and PNG samples were inspected locally. Browser, physical printer and live database verification were not performed.
+
+## Receipt V3.1 — Airy Editorial
+
+Refined the native preview and shared PDF/PNG layout with a 20 mm centered logo, compact references, a Scent Purchases heading, inline volumes and wider spacing between items. The preview scales proportionally up to 400 px. Exports and printing retain 80 mm paper, with 4.5 mm side margins to accommodate more complete reference rows. Long references and names wrap without truncation. Geist regular and bold provide the available weight hierarchy. Screen font metrics and line breaks can differ slightly from the measured exports.
+
+Rust formatting, locked check, all-target Clippy and tests passed with two database tests ignored. Frontend typecheck, lint, 20 unit tests and build passed with eight existing lint advisories and the Vite chunk-size warning. Synthetic short and long PDF/PNG samples were inspected locally. Browser layout and physical printer checks remain manual. No database operations were performed.

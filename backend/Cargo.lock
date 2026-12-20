@@ -856,6 +856,7 @@ dependencies = [
  "reqwest",
  "rpassword",
  "rust_decimal",
+ "rusttype",
  "serde",
  "serde_json",
  "sha2",
