@@ -7,6 +7,28 @@ import { presetPeriod, validPeriod } from '../src/features/insights/period.ts';
 import { expenseFormSchema, voidReasonSchema } from '../src/features/insights/expenseValidation.ts';
 import { businessForm, receiptForm, passwordForm } from '../src/features/insights/settingsValidation.ts';
 import { queryPresentation, shouldRevealContent, shouldDrawChart, entranceDelay } from '../src/components/motion/lifecycle.ts';
+import { readThemePreference, saveThemePreference, resolveTheme, oppositeTheme } from '../src/app/themePreference.ts';
+
+test('theme toggle resolves system and switches to the opposite explicit theme', () => {
+  assert.equal(resolveTheme('system', true), 'light');
+  assert.equal(resolveTheme('system', false), 'dark');
+  assert.equal(oppositeTheme(resolveTheme('system', true)), 'dark');
+  assert.equal(oppositeTheme(resolveTheme('system', false)), 'light');
+  assert.equal(oppositeTheme('light'), 'dark');
+});
+
+test('theme preferences persist and tolerate unavailable storage', () => {
+  const values = new Map();
+  const storage = {getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value)};
+  assert.equal(readThemePreference(storage), 'dark');
+  saveThemePreference(storage, 'system');
+  assert.equal(readThemePreference(storage), 'system');
+  saveThemePreference(storage, 'light');
+  assert.equal(readThemePreference(storage), 'light');
+  const unavailable = {getItem() { throw Error(); }, setItem() { throw Error(); }};
+  assert.equal(readThemePreference(unavailable), 'dark');
+  assert.doesNotThrow(() => saveThemePreference(unavailable, 'dark'));
+});
 
 test('coordinated entrance offsets overlap and cap long lists', () => {
   assert.deepEqual(['heading','toolbar','chart','secondary','recent'].map(p=>entranceDelay(p)), [0,60,360,420,480]);

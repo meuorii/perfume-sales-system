@@ -32,7 +32,7 @@ function SidebarLinks({ collapsed, onNavigate }: { collapsed: boolean; onNavigat
     {navigation.map(({ id, label, icon: Icon }) => {
       const link = <Link to={(preview ? '/__preview/shell/' : '/') + id} className={'nav-link' + (active === id ? ' active' : '')}
         aria-label={label} aria-current={active === id ? 'page' : undefined} onClick={onNavigate}>
-        {active === id && <motion.span className="nav-indicator" layoutId="active-nav" aria-hidden
+        {active === id && <motion.span key={collapsed ? 'compact' : 'expanded'} className="nav-indicator" layout="position" layoutId={collapsed ? 'active-nav-compact' : 'active-nav-expanded'} aria-hidden
           transition={reduced ? { duration: 0 } : indicatorSpring} />}
         <Icon size={20} aria-hidden /><span className="nav-label">{label}</span>
       </Link>;
