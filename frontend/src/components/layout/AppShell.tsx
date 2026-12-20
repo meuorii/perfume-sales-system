@@ -4,7 +4,7 @@ import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 import { Dialog } from '@base-ui/react/dialog';
 import { LayoutGroup, motion, useReducedMotion } from 'motion/react';
-import { SquaresFour, Package, ShoppingBag, Receipt, ChartBar, Gear, SidebarSimple, List, SignOut, X } from '@phosphor-icons/react';
+import { SquaresFour, Package, ShoppingBag, Receipt, ChartBar, Gear, BookOpen, SidebarSimple, List, SignOut, X } from '@phosphor-icons/react';
 import { BrandLogo } from './BrandLogo';
 import { ThemeControl } from '../../app/theme';
 import { HeadingReveal, indicatorSpring, structuralSpring } from '../motion/patterns';
@@ -14,6 +14,7 @@ import { Button, Tip } from '../ui/controls';
 const navigation = [
   { id: 'dashboard', label: 'Dashboard', icon: SquaresFour },
   { id: 'inventory', label: 'Products & Inventory', icon: Package },
+  { id: 'scent-guides', label: 'Scent Guides', icon: BookOpen },
   { id: 'sales', label: 'Sales', icon: ShoppingBag },
   { id: 'expenses', label: 'Expenses', icon: Receipt },
   { id: 'reports', label: 'Reports', icon: ChartBar },

@@ -227,3 +227,13 @@ The PNG renderer uses `rusttype`, already present in the lockfile through genpdf
 Refined the native preview and shared PDF/PNG layout with a 20 mm centered logo, compact references, a Scent Purchases heading, inline volumes and wider spacing between items. The preview scales proportionally up to 400 px. Exports and printing retain 80 mm paper, with 4.5 mm side margins to accommodate more complete reference rows. Long references and names wrap without truncation. Geist regular and bold provide the available weight hierarchy. Screen font metrics and line breaks can differ slightly from the measured exports.
 
 Rust formatting, locked check, all-target Clippy and tests passed with two database tests ignored. Frontend typecheck, lint, 20 unit tests and build passed with eight existing lint advisories and the Vite chunk-size warning. Synthetic short and long PDF/PNG samples were inspected locally. Browser layout and physical printer checks remain manual. No database operations were performed.
+
+## Phase 5 — Public Scent Guide V1
+
+The public homepage, catalog and slug-based detail pages share editorial cards, a five-position weather meter, theme controls and restrained motion. The protected Scent Guides workspace manages drafts, previews, publication, ordered notes and recommendations. Products remain the source of truth for prices, images and reservation-aware availability.
+
+The new migration adds five guide-owned tables and an optional inquiry URL on business settings. The Rust API returns explicit public projections and proxies private product images only after checking publication and active status. Public responses are not cached. Owner mutations retain session, CSRF and version checks. See [API](API.md) and [database setup](DATABASE_SETUP.md) for routes and owner migration steps.
+
+The migration was not applied during implementation. Live Supabase, browser layout, keyboard interaction and deployment routing remain for owner verification.
+
+Rust formatting, locked check, all-target Clippy and tests passed with 39 tests passing and two disposable-database tests ignored. The opt-in business test includes guide lifecycle coverage. Frontend typecheck, lint, 23 unit tests and build passed. Eight existing lint advisories and the Vite chunk-size warning remain. No database operations or browser automation were performed.

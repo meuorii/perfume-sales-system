@@ -51,6 +51,28 @@ fn request(method: &str, path: &str, origin: Option<&str>, body: &str) -> Reques
 async fn routes_without_database() {
     let state = state();
     let app = application(state.clone());
+    for path in [
+        "/api/v1/public/scents/Bad-Slug",
+        "/api/v1/public/scents/Bad-Slug/image",
+    ] {
+        let response = app
+            .clone()
+            .oneshot(request("GET", path, None, ""))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    }
+    let invalid_filter = app
+        .clone()
+        .oneshot(request(
+            "GET",
+            "/api/v1/public/scents?sort=invalid",
+            None,
+            "",
+        ))
+        .await
+        .unwrap();
+    assert!(invalid_filter.status().is_client_error());
     let live = app
         .clone()
         .oneshot(request("GET", "/api/v1/health", None, ""))
@@ -89,6 +111,13 @@ async fn routes_without_database() {
         ("GET", "/api/v1/reports/products.csv"),
         ("GET", "/api/v1/expenses"),
         ("GET", "/api/v1/settings/business"),
+        ("GET", "/api/v1/scent-guides"),
+        ("POST", "/api/v1/scent-guides"),
+        ("PATCH", "/api/v1/settings/inquiry"),
+        (
+            "DELETE",
+            "/api/v1/scent-guides/00000000-0000-0000-0000-000000000001",
+        ),
         ("POST", "/api/v1/expenses"),
         ("PATCH", "/api/v1/settings/receipts"),
         (

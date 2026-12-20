@@ -123,7 +123,7 @@ fn validate(bytes: &[u8], mime: &str) -> Result<(Vec<u8>, &'static str, &'static
     }
     Ok((out, expected, ext))
 }
-fn valid_key(key: &str) -> bool {
+pub(super) fn valid_key(key: &str) -> bool {
     let Some((id, ext)) = key.rsplit_once('.') else {
         return false;
     };
@@ -263,6 +263,13 @@ pub async fn download(
     let store = s.0.storage.as_ref().ok_or_else(ApiError::unavailable)?;
     let p = super::products::find(&s.0.pool, id).await?;
     let key = p.image_key.filter(|k| valid_key(k)).ok_or_else(missing)?;
+    read_image(store, &key).await
+}
+
+pub(super) async fn read_image(store: &Storage, key: &str) -> Result<Response, ApiError> {
+    if !valid_key(key) {
+        return Err(missing());
+    }
     let mut response = store
         .request(
             Method::GET,

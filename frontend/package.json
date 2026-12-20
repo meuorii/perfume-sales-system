@@ -8,7 +8,7 @@
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b --pretty false",
     "lint": "eslint .",
-    "test:unit": "node --experimental-strip-types --test tests/business.test.mjs tests/dialog.test.mjs tests/dialog-composition.test.mjs tests/receipt-studio.test.mjs",
+    "test:unit": "node --experimental-strip-types --test tests/business.test.mjs tests/dialog.test.mjs tests/dialog-composition.test.mjs tests/receipt-studio.test.mjs tests/scents.test.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

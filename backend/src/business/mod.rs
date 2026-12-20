@@ -5,6 +5,7 @@ pub mod inventory;
 pub mod products;
 pub mod receipts;
 pub mod sales;
+pub mod scent_guides;
 pub mod settings;
 pub mod storage;
 mod thermal_receipt;
@@ -17,6 +18,36 @@ use axum::{
 
 pub fn router() -> Router<AppState> {
     Router::new()
+        .route("/public/scents", get(scent_guides::public_list))
+        .route("/public/guide-info", get(scent_guides::public_info))
+        .route("/public/scents/{slug}", get(scent_guides::public_detail))
+        .route(
+            "/public/scents/{slug}/image",
+            get(scent_guides::public_image),
+        )
+        .merge(
+            Router::new()
+                .route(
+                    "/scent-guides",
+                    get(scent_guides::list).post(scent_guides::create),
+                )
+                .route(
+                    "/scent-guides/{id}",
+                    get(scent_guides::detail)
+                        .patch(scent_guides::update)
+                        .delete(scent_guides::delete),
+                )
+                .route("/scent-guides/{id}/publish", post(scent_guides::publish))
+                .route(
+                    "/scent-guides/{id}/unpublish",
+                    post(scent_guides::unpublish),
+                )
+                .layer(axum::extract::DefaultBodyLimit::max(32 * 1024)),
+        )
+        .route(
+            "/settings/inquiry",
+            get(settings::inquiry).patch(settings::update_inquiry),
+        )
         .route("/dashboard/summary", get(financial::summary))
         .route("/dashboard/revenue", get(financial::revenue))
         .route("/dashboard/best-sellers", get(financial::best_sellers))

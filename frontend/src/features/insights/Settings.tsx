@@ -18,6 +18,7 @@ import { changePassword, errorMessage } from '../auth/api';
 import { useBusinessMutation } from '../business/api';
 import { businessSettings, receiptSettings, request } from './api';
 import { QueryError } from './shared';
+import { InquirySettings } from '../scents/InquirySettings';
 import { businessForm, receiptForm, passwordForm } from './settingsValidation';
 function BusinessEditor({data,close}:{data:z.infer<typeof businessSettings>;close:()=>void}) {
   const mutation=useBusinessMutation(),[failure,setFailure]=useState('');
@@ -86,6 +87,7 @@ export function Settings() {
   return <>
     <PageHeading title="Settings" description="Business, receipts and account preferences" />
     <div className="settings-grid insight-section">
+      <InquirySettings />
       <section {...panel} className="content-card business-panel"><h2>Business information</h2>
         <QueryFeedback query={business} label="Business information" />
         {!business.data ? business.isPending?<div role="status" aria-label="Loading business information"><Skeleton className="sk-line" /><Skeleton className="sk-value" /></div>:<QueryError error={errorMessage(business.error)} retry={()=>{void business.refetch();}} />:

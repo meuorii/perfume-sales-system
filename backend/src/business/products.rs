@@ -167,6 +167,15 @@ pub async fn delete(
     if deletion_blocked(product.reserved, protected) {
         return Err(ApiError::product_has_history());
     }
+    let has_guide: bool =
+        sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM hsi.scent_guides WHERE product_id=$1)")
+            .bind(id)
+            .fetch_one(&mut *tx)
+            .await
+            .map_err(db)?;
+    if has_guide {
+        return Err(ApiError::product_has_guide());
+    }
     // The restricted function preserves purchase totals, removes eligible
     // movements and queues the image within this same transaction.
     if let Err(error) = sqlx::query("SELECT hsi.delete_unused_product($1)")

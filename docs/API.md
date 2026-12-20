@@ -97,3 +97,27 @@ For thermal printing, select 80 mm paper, actual size or 100% scale, and disable
 `DELETE /api/v1/products/{id}` requires an owner session, trusted Origin and CSRF token. Success returns `{"ok":true}`. Products with any sale item, including pending, cancelled, completed and voided sales, or sale-related movements and other protected references return 409 `PRODUCT_HAS_HISTORY`. Active reservations return 409 `PRODUCT_HAS_RESERVATIONS`; resolve the pending sale first. Missing products return 404.
 
 Eligible products may have stock, opening, restock and adjustment history. The transaction locks the product, removes inventory-only movements and the product, and queues its image for existing Storage cleanup. Opening and restock purchase amounts and original timestamps are retained in a minimal accounting table. Financial purchase expenditure continues to include these amounts in their original periods. Sales, COGS and expenses remain unchanged. Deleted inventory movements disappear from stock history.
+
+## Phase 5 public scent guide
+
+Public read-only endpoints under `/api/v1` require no session.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | /public/scents | Published, active scents with bounded pagination |
+| GET | /public/scents/{slug} | Scent detail and published, active recommendations |
+| GET | /public/scents/{slug}/image | Proxy the authorized private product image |
+| GET | /public/guide-info | Optional public inquiry destination |
+
+Catalog parameters are `search` (up to 100 characters), `bestFor` (everyday, date-night, formal-events, evening), `availability` (all, available, out_of_stock), `sort` (name, price_asc, price_desc), `featured`, `page` and `limit` (1–50). Prices are decimal strings. Availability reflects stock after reservations. Public responses omit costs, quantities, storage keys and private settings. Images are checked against publication and archive status on every request and are served without caching.
+
+The following endpoints require the owner session. Mutations also require the trusted Origin and session CSRF token.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET, POST | /scent-guides | List or create a draft |
+| GET, PATCH, DELETE | /scent-guides/{id} | Read, update or delete a guide |
+| POST | /scent-guides/{id}/publish, /scent-guides/{id}/unpublish | Change publication status |
+| GET, PATCH | /settings/inquiry | Read or update the optional inquiry destination |
+
+Guide changes use a version to prevent overwriting concurrent edits. Publishing requires an active product with an image, slug, descriptions, profile, at least one note and occasion, and a weather rating from 1 through 5. Deleting a guide leaves the inventory product intact.

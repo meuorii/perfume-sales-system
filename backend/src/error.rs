@@ -73,6 +73,13 @@ impl ApiError {
             "This product is linked to a sale or another protected record.",
         )
     }
+    pub fn product_has_guide() -> Self {
+        Self::new(
+            StatusCode::CONFLICT,
+            "PRODUCT_HAS_GUIDE",
+            "Delete the linked scent guide before deleting this product.",
+        )
+    }
     pub fn product_has_reservations() -> Self {
         Self::new(
             StatusCode::CONFLICT,

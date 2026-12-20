@@ -13,7 +13,7 @@ use hsi_backend::{
     },
     business::{
         common::{ApiJson, ApiPath, ApiQuery},
-        expenses, financial, inventory, products, receipts, sales, settings,
+        expenses, financial, inventory, products, receipts, sales, scent_guides, settings,
     },
     config::{Config, DatabaseConfig},
     middleware::authentication::Authenticated,
@@ -738,5 +738,140 @@ async fn inventory_and_sale_lifecycle() {
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    // Guide lifecycle uses synthetic product metadata only. No Storage requests are made.
+    let scent_product = products::create(owner(), State(state.clone()), ApiJson(create_unused()))
+        .await
+        .unwrap()
+        .0;
+    let guide_input = || scent_guides::GuideInput {
+        product_id: scent_product.id,
+        slug: "fixture-scent".into(),
+        short_description: "Short".into(),
+        description: "Full".into(),
+        scent_profile: "Fresh".into(),
+        weather_rating: Some(3),
+        main_notes: vec!["Apple".into()],
+        best_for: vec!["everyday".into()],
+        related_ids: vec![],
+        is_featured: true,
+        sort_order: 0,
+        version: None,
+    };
+    let guide = scent_guides::create(owner(), State(state.clone()), ApiJson(guide_input()))
+        .await
+        .unwrap()
+        .0;
+    assert!(
+        scent_guides::create(owner(), State(state.clone()), ApiJson(guide_input()))
+            .await
+            .is_err()
+    );
+    assert!(
+        scent_guides::public_detail(State(state.clone()), ApiPath(guide.slug.clone()))
+            .await
+            .is_err()
+    );
+    assert!(
+        scent_guides::public_image(State(state.clone()), ApiPath(guide.slug.clone()))
+            .await
+            .is_err()
+    );
+    assert!(
+        scent_guides::publish(
+            owner(),
+            State(state.clone()),
+            ApiPath(guide.id),
+            ApiJson(scent_guides::Version {
+                version: guide.version
+            })
+        )
+        .await
+        .is_err()
+    );
+    sqlx::query("UPDATE hsi.products SET image_key=$1 WHERE id=$2")
+        .bind(format!("{}.png", Uuid::new_v4()))
+        .bind(scent_product.id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let published = scent_guides::publish(
+        owner(),
+        State(state.clone()),
+        ApiPath(guide.id),
+        ApiJson(scent_guides::Version {
+            version: guide.version,
+        }),
+    )
+    .await
+    .unwrap()
+    .0;
+    assert_eq!(published.status, "published");
+    let public = scent_guides::public_detail(State(state.clone()), ApiPath(guide.slug.clone()))
+        .await
+        .unwrap()
+        .0;
+    assert_eq!(public["scent"]["availability"], "out_of_stock");
+    assert!(public["scent"].get("stock").is_none());
+    assert!(
+        scent_guides::unpublish(
+            owner(),
+            State(state.clone()),
+            ApiPath(guide.id),
+            ApiJson(scent_guides::Version {
+                version: guide.version
+            })
+        )
+        .await
+        .is_err()
+    );
+    let mut self_reference = guide_input();
+    self_reference.version = Some(published.version);
+    self_reference.related_ids = vec![guide.id];
+    assert!(
+        scent_guides::update(
+            owner(),
+            State(state.clone()),
+            ApiPath(guide.id),
+            ApiJson(self_reference)
+        )
+        .await
+        .is_err()
+    );
+    sqlx::query("UPDATE hsi.products SET archived_at=now() WHERE id=$1")
+        .bind(scent_product.id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert!(
+        scent_guides::public_detail(State(state.clone()), ApiPath(guide.slug.clone()))
+            .await
+            .is_err()
+    );
+    let draft = scent_guides::unpublish(
+        owner(),
+        State(state.clone()),
+        ApiPath(guide.id),
+        ApiJson(scent_guides::Version {
+            version: published.version,
+        }),
+    )
+    .await
+    .unwrap()
+    .0;
+    let _ = scent_guides::delete(
+        owner(),
+        State(state.clone()),
+        ApiPath(guide.id),
+        ApiJson(scent_guides::Version {
+            version: draft.version,
+        }),
+    )
+    .await
+    .unwrap();
+    assert!(
+        scent_guides::public_detail(State(state.clone()), ApiPath(guide.slug))
+            .await
+            .is_err()
+    );
     pool.close().await;
 }

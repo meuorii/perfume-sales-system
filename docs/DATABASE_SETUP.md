@@ -123,3 +123,19 @@ cargo run --locked --bin migrate -- --apply
 ~~~
 
 Migration `20261218000500_product_deletion_accounting.sql` adds the purchase accounting record and restricted deletion function. The grants workflow permits execution of that function and reading retained purchase totals, and revokes direct product DELETE. Restart the backend after applying. Owner authorization is required.
+
+## Phase 5 owner setup
+
+Back up the database and review the configured administrative target. Stop the backend before applying the migration. From `backend`, with the existing administrative environment configured, run
+
+~~~powershell
+cargo run --locked --bin migrate -- --apply
+~~~
+
+Migration `20261218000600_public_scent_guide.sql` adds guide, note, occasion, occasion-assignment and related-guide tables, plus an optional inquiry URL on business settings. It seeds only the four approved occasions. The migration workflow applies the restricted runtime grants. Existing products remain private until a guide is explicitly published. Product deletion requires deleting its guide first.
+
+Restart the backend with `cargo run --locked --bin hsi-backend`. From `frontend`, run `npm ci` if needed, then `npm run dev`. Sign in at `/login`, open **Scent Guides**, link an active product with an image, and enter the descriptions, profile, notes, occasions and weather rating. Preview the draft, then publish. Unpublish to edit privately. Configure the optional Facebook or Messenger destination in **Settings**.
+
+Weather positions run from 1 Cold Weather, 2 Cool Weather, 3 Versatile, 4 Warm Weather to 5 Hot Weather. Ratings are owner-entered. Public images are proxied from private Storage only while the linked guide is published and the product active, with no-store responses. Public availability subtracts reservations. No Storage keys or administrative settings are returned.
+
+For public hosting, serve the frontend entry point for `/`, `/scents`, `/scents/:slug` and the admin client routes on refresh. Proxy `/api/*` to Rust on the same origin and keep API routes out of the SPA fallback. Configure the existing trusted origin and secure cookies for the deployment. Migration and deployment require explicit owner action.

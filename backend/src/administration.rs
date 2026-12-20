@@ -48,7 +48,17 @@ pub async fn grant_runtime(conn: &mut PgConnection) -> AdminResult<()> {
          AND COALESCE(has_column_privilege('hsi_app', 'hsi.sales', 'status', 'UPDATE'), false)
          AND COALESCE(has_column_privilege('hsi_app', 'hsi.sale_items', 'unit_cost', 'UPDATE'), false)
          AND COALESCE(has_table_privilege('hsi_app', 'hsi.sale_items', 'DELETE'), false)
-         AND COALESCE(has_table_privilege('hsi_app', 'hsi.storage_cleanup', 'DELETE'), false)"
+         AND COALESCE(has_table_privilege('hsi_app', 'hsi.storage_cleanup', 'DELETE'), false)
+         AND NOT EXISTS (
+           SELECT 1 FROM unnest(ARRAY['scent_guides','scent_guide_notes','scent_guide_occasions','scent_guide_related']) t
+           WHERE NOT COALESCE(has_table_privilege('hsi_app', to_regclass('hsi.' || t), 'SELECT'), false)
+              OR NOT COALESCE(has_table_privilege('hsi_app', to_regclass('hsi.' || t), 'INSERT'), false)
+              OR NOT COALESCE(has_table_privilege('hsi_app', to_regclass('hsi.' || t), 'DELETE'), false)
+         )
+         AND COALESCE(has_table_privilege('hsi_app', 'hsi.scent_occasions', 'SELECT'), false)
+         AND NOT COALESCE(has_table_privilege('hsi_app', 'hsi.scent_occasions', 'INSERT,UPDATE,DELETE'), true)
+         AND COALESCE(has_column_privilege('hsi_app', 'hsi.scent_guides', 'version', 'UPDATE'), false)
+         AND COALESCE(has_column_privilege('hsi_app', 'hsi.business_settings', 'messenger_url', 'UPDATE'), false)"
     ).fetch_one(conn).await.map_err(|_| "Cannot verify business runtime privileges")?;
     if !verified {
         return Err("Business runtime privileges are missing or broader than expected");

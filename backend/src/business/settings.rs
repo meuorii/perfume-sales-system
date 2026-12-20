@@ -125,3 +125,92 @@ mod tests {
         assert_eq!(optional(Some("  ".into()), 40).unwrap(), None);
     }
 }
+
+#[derive(Serialize, Deserialize, sqlx::FromRow)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Inquiry {
+    pub messenger_url: Option<String>,
+    pub version: i64,
+}
+fn messenger_url(value: Option<String>) -> Result<Option<String>, ApiError> {
+    let Some(value) = value.map(|v| v.trim().to_owned()).filter(|v| !v.is_empty()) else {
+        return Ok(None);
+    };
+    let parsed = url::Url::parse(&value).map_err(|_| {
+        ApiError::field(
+            "messengerUrl",
+            "Enter a supported HTTPS Facebook or Messenger link.",
+        )
+    })?;
+    let host = parsed.host_str().unwrap_or("");
+    let path = parsed.path().trim_matches('/');
+    if value.len() > 300
+        || parsed.scheme() != "https"
+        || !parsed.username().is_empty()
+        || parsed.password().is_some()
+        || parsed.port().is_some()
+        || parsed.query().is_some()
+        || parsed.fragment().is_some()
+        || !matches!(
+            host,
+            "m.me" | "facebook.com" | "www.facebook.com" | "messenger.com" | "www.messenger.com"
+        )
+        || path.is_empty()
+        || !path
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'/' | b'.' | b'_' | b'-'))
+    {
+        return Err(ApiError::field(
+            "messengerUrl",
+            "Enter a supported HTTPS Facebook or Messenger link.",
+        ));
+    }
+    Ok(Some(value))
+}
+#[cfg(test)]
+mod inquiry_tests {
+    use super::*;
+    #[test]
+    fn only_supported_secure_destinations() {
+        assert!(messenger_url(Some("https://m.me/hsi".into())).is_ok());
+        assert!(messenger_url(None).unwrap().is_none());
+        for url in [
+            "javascript:alert(1)",
+            "http://m.me/hsi",
+            "https://m.me.evil.test/hsi",
+            "https://m.me@evil.test/hsi",
+            "https://m.me/hsi?x=1",
+        ] {
+            assert!(messenger_url(Some(url.into())).is_err());
+        }
+    }
+}
+pub async fn inquiry(
+    _: Authenticated,
+    State(s): State<AppState>,
+) -> Result<Json<Inquiry>, ApiError> {
+    Ok(Json(
+        sqlx::query_as("SELECT messenger_url,version FROM hsi.business_settings WHERE singleton")
+            .fetch_one(&s.0.pool)
+            .await
+            .map_err(db)?,
+    ))
+}
+pub async fn update_inquiry(
+    _: Authenticated,
+    State(s): State<AppState>,
+    ApiJson(v): ApiJson<Inquiry>,
+) -> Result<Json<Inquiry>, ApiError> {
+    let url = messenger_url(v.messenger_url)?;
+    let result = sqlx::query_as(
+        "UPDATE hsi.business_settings SET messenger_url=$1,version=version+1,updated_at=now()
+      WHERE singleton AND version=$2 RETURNING messenger_url,version",
+    )
+    .bind(url)
+    .bind(v.version)
+    .fetch_optional(&s.0.pool)
+    .await
+    .map_err(db)?
+    .ok_or_else(conflict)?;
+    Ok(Json(result))
+}

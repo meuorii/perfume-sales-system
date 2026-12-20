@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { BrowserRouter, Navigate, Route, Routes, useNavigate } from 'react-router';
+import { createBrowserRouter, RouterProvider, Navigate, Route, Routes, useNavigate } from 'react-router';
 import { MotionConfig } from 'motion/react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider, useTheme } from './theme';
@@ -9,6 +9,7 @@ import { errorMessage } from '../features/auth/api';
 import { Workspace } from '../features/workspace/Workspace';
 import { Button } from '../components/ui/controls';
 import { ToastHost } from '../components/ui/overlays';
+import { PublicHome, PublicNotFound, PublicShell, ScentCatalog, ScentDetail } from '../features/scents/PublicPages';
 
 const Preview = import.meta.env.DEV ? lazy(() => import('../dev/ComponentPreview')) : null;
 function SessionLoading() {
@@ -39,18 +40,22 @@ function RoutesWithTheme() {
   const { theme } = useTheme();
   return <>
     <Routes>
+      <Route path="/" element={<PublicShell><PublicHome /></PublicShell>} />
+      <Route path="/scents" element={<PublicShell><ScentCatalog /></PublicShell>} />
+      <Route path="/scents/:slug" element={<PublicShell><ScentDetail /></PublicShell>} />
       <Route path="/login" element={<LoginRoute />} />
-      {['dashboard', 'inventory', 'sales', 'expenses', 'reports', 'settings'].map(section =>
+      {['dashboard', 'inventory', 'sales', 'expenses', 'reports', 'settings', 'scent-guides'].map(section =>
         <Route key={section} path={'/' + section} element={<ProtectedWorkspace />} />)}
       {Preview && <Route path="/__preview/*" element={<Suspense fallback={<p>Loading preview…</p>}><Preview /></Suspense>} />}
-      <Route path="*" element={<Navigate to="/login" replace />} />
+      <Route path="*" element={<PublicShell><PublicNotFound /></PublicShell>} />
     </Routes>
     <ToastHost theme={theme} />
   </>;
 }
+const router = createBrowserRouter([{ path:'*', element:<RoutesWithTheme /> }]);
 export function App() {
   return <MotionConfig reducedMotion="user"><ThemeProvider><QueryClientProvider client={queryClient}>
-    <BrowserRouter><RoutesWithTheme /></BrowserRouter>
+    <RouterProvider router={router} />
   </QueryClientProvider></ThemeProvider></MotionConfig>;
 }
 

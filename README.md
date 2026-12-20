@@ -27,7 +27,13 @@ npm ci
 npm run dev
 ~~~
 
-Open http://localhost:5173 and sign in with the provisioned owner account. The Vite proxy forwards API requests to Rust.
+Open http://localhost:5173 for the public scent guide. Use Owner sign in to access the private workspace. The Vite proxy forwards API requests to Rust.
+
+## Public scent guide
+
+After applying the Phase 5 migration with owner authorization, sign in and open **Scent Guides**. Create a guide linked to an existing active product, enter the editorial content and publish when ready. Products remain private until their guides are published. Configure an optional Facebook or Messenger destination in **Settings**.
+
+See [Database setup](docs/DATABASE_SETUP.md#phase-5-owner-setup) for the migration and [API](docs/API.md#phase-5-public-scent-guide) for endpoints. Production hosting must serve the frontend entry point for client routes such as `/scents/:slug` and forward `/api/*` to the Rust API on the same origin.
 
 The development component workspace is at `/__preview`. Its shell navigation and fixtures are for development only. The production build excludes the preview route and fixtures.
 

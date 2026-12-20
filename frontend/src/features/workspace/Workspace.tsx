@@ -8,10 +8,12 @@ import { Dashboard } from '../insights/Dashboard';
 import { Expenses } from '../insights/Expenses';
 import { Reports } from '../insights/Reports';
 import { Settings } from '../insights/Settings';
+import { GuideManager } from '../scents/GuideManager';
 
 const titles: Record<string, string> = {
   dashboard: 'Dashboard', inventory: 'Products & Inventory', sales: 'Sales',
   expenses: 'Expenses', reports: 'Reports', settings: 'Settings',
+  'scent-guides': 'Scent Guides',
 };
 export function Workspace({ onSignOut, signingOut, error }: {
   onSignOut: () => void; signingOut: boolean; error?: string;
@@ -23,7 +25,7 @@ export function Workspace({ onSignOut, signingOut, error }: {
     {error && <p className="auth-notice" role="alert">{error}</p>}
     <PageMotion key={id}>
     {id === 'inventory' ? <Products /> : id === 'sales' ? <Sales /> : id === 'dashboard' ? <Dashboard /> :
-      id === 'expenses' ? <Expenses /> : id === 'reports' ? <Reports /> : id === 'settings' ? <Settings /> : <EmptyState title="Workspace unavailable" description="Choose a workspace from the navigation." />}
+      id === 'expenses' ? <Expenses /> : id === 'reports' ? <Reports /> : id === 'settings' ? <Settings /> : id === 'scent-guides' ? <GuideManager /> : <EmptyState title="Workspace unavailable" description="Choose a workspace from the navigation." />}
     </PageMotion>
   </AppShell>;
 }

@@ -23,3 +23,7 @@ GRANT UPDATE (description,category,amount,expense_date,notes,status,voided_at,vo
 GRANT SELECT ON hsi.business_settings TO hsi_app;
 GRANT UPDATE (business_name,contact_number,contact_email,business_address,receipt_name,receipt_show_contacts,receipt_footer,version,updated_at) ON hsi.business_settings TO hsi_app;
 GRANT UPDATE (receipt_snapshot) ON hsi.sales TO hsi_app;
+GRANT SELECT, INSERT, DELETE ON hsi.scent_guides, hsi.scent_guide_notes, hsi.scent_guide_occasions, hsi.scent_guide_related TO hsi_app;
+GRANT UPDATE (slug,short_description,description,scent_profile,weather_rating,status,is_featured,sort_order,published_at,version,updated_at) ON hsi.scent_guides TO hsi_app;
+GRANT SELECT ON hsi.scent_occasions TO hsi_app;
+GRANT UPDATE (messenger_url) ON hsi.business_settings TO hsi_app;
