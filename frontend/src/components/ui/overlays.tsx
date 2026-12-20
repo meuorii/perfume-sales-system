@@ -1,15 +1,19 @@
-import type { ReactNode } from 'react';
+import { useContext, type ReactNode } from 'react';
 import { Dialog } from '@base-ui/react/dialog';
 import { X, Info, CheckCircle, Warning, WarningCircle, CircleNotch } from '@phosphor-icons/react';
 import { Toaster, toast } from 'sonner';
+import { DialogPresenceContext, ModalContext } from './modalContext';
 
 export function PrecisionDialog({ trigger, title, description, icon, children, actions, open, onOpenChange, destructive = false }: {
   trigger?: ReactNode; title: string; description: string; icon?: ReactNode; children?: ReactNode;
   actions?: ReactNode; open?: boolean; onOpenChange?: (open: boolean) => void; destructive?: boolean;
 }) {
-  return <Dialog.Root open={open} onOpenChange={onOpenChange}>
+  const presence = useContext(DialogPresenceContext);
+  return <Dialog.Root open={presence && !presence.present ? false : open} onOpenChange={onOpenChange}
+    onOpenChangeComplete={next => { if (!next) presence?.complete(); }} modal>
     {trigger && <Dialog.Trigger render={trigger as React.ReactElement} />}
-    <Dialog.Portal><Dialog.Backdrop className="dialog-backdrop" /><Dialog.Popup className="dialog-popup">
+    {/* AppShell has a Dialog.Root for navigation, even when the drawer is closed. */}
+    <Dialog.Portal><Dialog.Backdrop forceRender className="modal-backdrop" /><Dialog.Popup className="dialog-popup"><ModalContext.Provider value>
       <div className="dialog-heading">{icon && <span className={'context-icon' + (destructive ? ' destructive-icon' : '')}>{icon}</span>}
         <Dialog.Close className="dialog-close" aria-label="Close dialog"><X size={20} /></Dialog.Close>
         <Dialog.Title className="dialog-title">{title}</Dialog.Title>
@@ -17,7 +21,7 @@ export function PrecisionDialog({ trigger, title, description, icon, children, a
       </div>
       {children && <div className="dialog-content">{children}</div>}
       {actions && <div className="dialog-actions">{actions}</div>}
-    </Dialog.Popup></Dialog.Portal>
+    </ModalContext.Provider></Dialog.Popup></Dialog.Portal>
   </Dialog.Root>;
 }
 

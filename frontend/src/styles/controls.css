@@ -50,12 +50,21 @@ input::placeholder, textarea::placeholder { color: var(--muted-foreground); opac
 .select-item[data-disabled] { opacity: .5; }
 .tooltip { padding: 6px 10px; font-size: 12px; }
 .tip-trigger { display: contents; }
-.dialog-backdrop { position: fixed; inset: 0; background: var(--overlay); z-index: 70; opacity: 1; transition: opacity var(--t-dialog-exit) var(--ease-out); }
-.dialog-backdrop[data-starting-style], .dialog-backdrop[data-ending-style] { opacity: 0; }
-.dialog-popup { position: fixed; z-index: 71; top: 50%; left: 50%; width: min(480px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto; transform: translate(-50%, -50%) scale(1); background: var(--surface-floating); border: 1px solid var(--border-strong); border-radius: var(--radius-dialog); box-shadow: var(--shadow-lg); transition: opacity var(--t-dialog) var(--ease-out), transform var(--t-dialog) var(--ease-out); }
-.dialog-popup[data-starting-style], .dialog-popup[data-ending-style] { opacity: 0; transform: translate(-50%, calc(-50% + 8px)) scale(.97); }
-.dialog-popup[data-ending-style] { transition-duration: var(--t-dialog-exit); }
+.modal-backdrop { position: fixed; inset: 0; z-index: 70; background: var(--modal-backdrop); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); opacity: 1; transition: opacity var(--t-modal-backdrop) var(--ease-out); }
+.modal-backdrop[data-starting-style], .modal-backdrop[data-ending-style] { opacity: 0; }
+.modal-backdrop[data-ending-style] { transition-duration: var(--t-modal-exit); }
+.modal-select-positioner { z-index: 72; }
+.dialog-popup { position: fixed; z-index: 71; top: 50%; left: 50%; width: min(480px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto; transform: translate(-50%, -50%) scale(1); background: var(--surface-floating); border: 1px solid var(--border-strong); border-radius: var(--radius-dialog); box-shadow: var(--shadow-lg); transition: opacity var(--t-modal-enter) var(--ease-out), transform var(--t-modal-enter) var(--ease-out); }
+.dialog-popup[data-starting-style], .dialog-popup[data-ending-style] { opacity: 0; transform: translate(-50%, -50%) scale(.97); }
+.dialog-popup[data-ending-style] { transition-duration: var(--t-modal-exit); }
+/* When replacing a dialog, keep only the incoming layer visible. */
+body:has(.dialog-popup:not([data-ending-style])) .modal-backdrop[data-ending-style],
+body:has(.dialog-popup:not([data-ending-style])) .dialog-popup[data-ending-style] { opacity: 0; }
 .dialog-popup[data-ending-style], .drawer-popup[data-ending-style] { pointer-events: none; }
+@media (prefers-reduced-motion: reduce) {
+  .modal-backdrop, .dialog-popup { transition: none; }
+  .dialog-popup[data-starting-style], .dialog-popup[data-ending-style] { transform: translate(-50%, -50%) scale(1); }
+}
 .dialog-heading { padding: 24px 24px 16px; position: relative; display: flex; flex-direction: column; gap: 8px; }
 .dialog-title { font-size: 20px; font-weight: 600; letter-spacing: -.025em; }
 .dialog-close { position: absolute; right: 16px; top: 16px; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 8px; color: var(--secondary-foreground); }

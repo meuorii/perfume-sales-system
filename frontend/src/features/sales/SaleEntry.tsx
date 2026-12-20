@@ -1,3 +1,4 @@
+import { DialogPresence } from '../../components/ui/DialogPresence';
 import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { MagnifyingGlass, Plus, X } from '@phosphor-icons/react';
@@ -89,7 +90,7 @@ export function SaleEntry({ initial, close }: { initial?: SaleDetail; close: () 
           {!initial && <Button disabled={mutation.isPending || !cart.length} onClick={()=>setConfirm(true)}>Complete sale</Button>}</div>
       </section>
     </div>
-    {confirm && <PrecisionDialog open onOpenChange={setConfirm} title="Complete sale?" description="Stock will be deducted and a receipt assigned."
-      actions={<><Button variant="outline" onClick={()=>setConfirm(false)}>Cancel</Button><Button onClick={()=>{void save(true);}}>Confirm sale</Button></>} />}
+    <DialogPresence>{confirm && <PrecisionDialog open onOpenChange={setConfirm} title="Complete sale?" description="Stock will be deducted and a receipt assigned."
+      actions={<><Button variant="outline" onClick={()=>setConfirm(false)}>Cancel</Button><Button onClick={()=>{void save(true);}}>Confirm sale</Button></>} />}</DialogPresence>
   </>;
 }

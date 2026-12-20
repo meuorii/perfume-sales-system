@@ -189,3 +189,9 @@ Frontend typecheck, lint, eight unit tests and production build passed. Lint ret
 Added route-local readiness coordination inside the persistent shell. The header and toolbar use initial placeholders, cards and sections reveal in overlapping stages, and cached data remains visible during refresh. Products retain their square image stage and actions. Sign-in uses a short form sequence while keeping controls usable. Settings and secondary queries resolve independently.
 
 Frontend typecheck, lint, nine unit tests and production build passed. Eight existing lint advisories and the Vite large-chunk warning remain. Lifecycle and timing decisions have unit coverage. Manual visual checks for responsive layouts, keyboard focus, touch, themes and reduced motion remain pending. No browser automation, servers or database operations were run.
+
+## Modal backdrop compatibility
+
+Base UI treats page dialogs as nested beneath the navigation dialog root in AppShell and suppresses their backdrops by default. The shared dialog now explicitly renders its backdrop. Navigation uses the same viewport backdrop styling. A server-rendered composition test verifies one backdrop and a popup under a closed parent root using an inline portal adapter.
+
+Frontend typecheck, lint, 15 unit tests and production build passed. Eight existing lint advisories and the Vite large-chunk warning remain. Live visual checks of focus, blur and responsive behavior remain pending. No browser automation or database operations were run.

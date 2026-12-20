@@ -1,3 +1,4 @@
+import { DialogPresence } from '../../components/ui/DialogPresence';
 import { useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
@@ -115,10 +116,10 @@ export function Sales() {
       search={search} onSearch={v=>{setSearch(v);setPage(1);}} sorting={[]} onSorting={()=>{}} server loading={!ready || queryPresentation(query).loading}
       error={queryPresentation(query).failed?errorMessage(query.error):undefined} /></ViewportReveal>
     {query.data && !query.isPlaceholderData && <Pagination page={page} total={Math.ceil(query.data.total/20)} onChange={setPage} />}
-    {selected && <Details id={selected} close={closeDetails}
+    <DialogPresence>{selected && <Details id={selected} close={closeDetails}
       edit={d=>{setSelected(undefined);setEntry(d);}} receipt={s=>{setSelected(undefined);setReceipt(s);}}
-      action={(type,sale)=>{setSelected(undefined);setAction({type,sale});}} />}
-    {receipt && <ReceiptDialog sale={receipt} close={()=>setReceipt(undefined)} />}
-    {action && <SaleAction sale={action.sale} action={action.type} close={()=>{setSelected(action.sale.id);setAction(undefined);}} />}
+      action={(type,sale)=>{setSelected(undefined);setAction({type,sale});}} />}</DialogPresence>
+    <DialogPresence>{receipt && <ReceiptDialog sale={receipt} close={()=>setReceipt(undefined)} />}</DialogPresence>
+    <DialogPresence>{action && <SaleAction sale={action.sale} action={action.type} close={()=>{setSelected(action.sale.id);setAction(undefined);}} />}</DialogPresence>
   </>;
 }

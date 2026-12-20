@@ -83,7 +83,7 @@ export function AppShell({ title, children, onSignOut, signingOut }: { title: st
         <main className="page-container">{children}</main>
       </div>
     </div>
-    <Dialog.Portal><Dialog.Backdrop className="dialog-backdrop" /><Dialog.Popup className="drawer-popup">
+    <Dialog.Portal><Dialog.Backdrop className="modal-backdrop" /><Dialog.Popup className="drawer-popup">
       <div className="drawer-heading"><BrandLogo /><Dialog.Title className="sr-only">Workspace navigation</Dialog.Title>
         <Dialog.Close render={<Button size="icon" variant="ghost" aria-label="Close navigation" />}><X size={20} /></Dialog.Close>
       </div>

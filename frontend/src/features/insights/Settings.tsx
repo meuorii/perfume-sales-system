@@ -1,3 +1,4 @@
+import { DialogPresence } from '../../components/ui/DialogPresence';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -101,8 +102,8 @@ export function Settings() {
       <section {...panel} className="content-card business-panel"><h2>Appearance</h2><Segmented label="Appearance" value={theme.preference}
         onChange={v=>theme.setPreference(v as Preference)} options={[{value:'dark',label:'Dark'},{value:'light',label:'Light'},{value:'system',label:'System'}]} /></section>
     </div>
-    {editor==='business'&&business.data&&<BusinessEditor data={business.data} close={()=>setEditor(undefined)} />}
-    {editor==='receipts'&&receipts.data&&<ReceiptEditor data={receipts.data} close={()=>setEditor(undefined)} />}
-    {editor==='password'&&<PasswordEditor close={()=>setEditor(undefined)} />}
+    <DialogPresence>{editor==='business'&&business.data&&<BusinessEditor data={business.data} close={()=>setEditor(undefined)} />}</DialogPresence>
+    <DialogPresence>{editor==='receipts'&&receipts.data&&<ReceiptEditor data={receipts.data} close={()=>setEditor(undefined)} />}</DialogPresence>
+    <DialogPresence>{editor==='password'&&<PasswordEditor close={()=>setEditor(undefined)} />}</DialogPresence>
   </>;
 }

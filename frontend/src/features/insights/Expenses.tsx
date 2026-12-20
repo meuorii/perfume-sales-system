@@ -1,3 +1,4 @@
+import { DialogPresence } from '../../components/ui/DialogPresence';
 import { currencyNumber } from './api';
 import { useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
@@ -107,7 +108,7 @@ export function Expenses() {
         sorting={[]} onSorting={()=>{}} server hideSearch loading={!ready || queryPresentation(query).loading} error={queryPresentation(query).failed?errorMessage(query.error):undefined} /></ViewportReveal>
       {query.data && !query.isPlaceholderData && <Pagination page={page} total={Math.ceil(query.data.total/20)} onChange={n=>setPagination({key:filterKey,page:n})} />}
     </>}
-    {editor && <ExpenseEditor expense={editor==='new'?undefined:editor} close={()=>setEditor(undefined)} />}
-    {voiding && <VoidExpense expense={voiding} close={()=>setVoiding(undefined)} />}
+    <DialogPresence>{editor && <ExpenseEditor expense={editor==='new'?undefined:editor} close={()=>setEditor(undefined)} />}</DialogPresence>
+    <DialogPresence>{voiding && <VoidExpense expense={voiding} close={()=>setVoiding(undefined)} />}</DialogPresence>
   </>;
 }

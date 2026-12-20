@@ -1,3 +1,4 @@
+import { DialogPresence } from '../../components/ui/DialogPresence';
 import { useRef, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { QueryFeedback } from '../../components/ui/QueryFeedback';
@@ -196,9 +197,9 @@ export function Products() {
       !ready || queryPresentation(list).loading || !list.data ? <div className="product-grid">{[1,2,3].map(n => <ProductCard key={n} variant="editorial" name="" volume="" price="" cost="" margin="" stock={0} status="Available" loading />)}</div> :
       <ProductGrid products={list.data.items} search={search} manage={p => {setSelected(p);setMode('manage');}} />}
     {list.data && !list.isPlaceholderData && <Pagination page={page} total={Math.ceil(list.data.total / 20)} onChange={setPage} />}
-    {(mode === 'create' || mode === 'edit') && <ProductForm key={mode === 'edit' ? selected?.id : 'new'} product={mode === 'edit' ? selected : undefined} close={() => setMode(undefined)} />}
-    {selected && (mode === 'restock' || mode === 'adjust') && <StockDialog product={selected} mode={mode} close={() => setMode(undefined)} />}
-    {selected && mode === 'manage' && <PrecisionDialog open onOpenChange={v => {if (!v) setMode(undefined);}} title={selected.name} description={selected.volumeMl + ' mL · ' + money(selected.sellingPrice)}>
+    <DialogPresence>{(mode === 'create' || mode === 'edit') && <ProductForm key={mode === 'edit' ? selected?.id : 'new'} product={mode === 'edit' ? selected : undefined} close={() => setMode(undefined)} />}</DialogPresence>
+    <DialogPresence>{selected && (mode === 'restock' || mode === 'adjust') && <StockDialog product={selected} mode={mode} close={() => setMode(undefined)} />}</DialogPresence>
+    <DialogPresence>{selected && mode === 'manage' && <PrecisionDialog open onOpenChange={v => {if (!v) setMode(undefined);}} title={selected.name} description={selected.volumeMl + ' mL · ' + money(selected.sellingPrice)}>
       <div className="dialog-menu">
         {!selected.archivedAt && <><Button variant="outline" onClick={() => setMode('edit')}><PencilSimple size={18} /> Edit product</Button>
           <Button variant="outline" onClick={() => setMode('restock')}><ArrowLineDown size={18} /> Restock</Button>
@@ -207,8 +208,8 @@ export function Products() {
         <Button variant="outline" onClick={() => setMode(selected.archivedAt ? 'restore' : 'archive')}>
           {selected.archivedAt ? <ArrowUUpLeft size={18} /> : <Archive size={18} />}{selected.archivedAt ? 'Restore product' : 'Archive product'}</Button>
         <Button variant="ghost" onClick={() => {setDeleteError('');setDeleteConflict(selected.reserved > 0 ? 'reservations' : undefined);setMode('delete');}}><Trash size={18} /> Delete product</Button>
-      </div></PrecisionDialog>}
-    {selected && mode === 'delete' && <PrecisionDialog open destructive
+      </div></PrecisionDialog>}</DialogPresence>
+    <DialogPresence>{selected && mode === 'delete' && <PrecisionDialog open destructive
       onOpenChange={v => {if (!v && !mutation.isPending) setMode('manage');}}
       title={deleteConflict ? 'Cannot delete product' : 'Delete ' + selected.name + ' permanently?'}
       description={deleteConflict === 'reservations' ? 'Resolve the pending sale before archiving or deleting this product.'
@@ -218,9 +219,9 @@ export function Products() {
         {deleteConflict === 'history' && !selected.archivedAt && <Button onClick={() => setMode('archive')}>Archive product</Button>}
         {!deleteConflict && <Button variant="destructive" state={mutation.isPending ? 'loading' : 'idle'} onClick={() => {void deleteProduct();}}>Delete product</Button>}</>}>
       {deleteError && <p className="field-error" role="alert">{deleteError}</p>}
-    </PrecisionDialog>}
-    {selected && (mode === 'archive' || mode === 'restore') && <PrecisionDialog open onOpenChange={v => {if (!v) setMode(undefined);}}
+    </PrecisionDialog>}</DialogPresence>
+    <DialogPresence>{selected && (mode === 'archive' || mode === 'restore') && <PrecisionDialog open onOpenChange={v => {if (!v) setMode(undefined);}}
       title={mode === 'archive' ? 'Archive product?' : 'Restore product?'} description={selected.name + (mode === 'archive' ? ' will be hidden from active inventory. History is preserved. Pending reservations must be resolved first.' : ' will return to active inventory.')}
-      actions={<><Button variant="outline" onClick={() => setMode('manage')}>Cancel</Button><Button state={mutation.isPending ? 'loading' : 'idle'} onClick={() => { void archive(); }}>Confirm</Button></>} />}
+      actions={<><Button variant="outline" onClick={() => setMode('manage')}>Cancel</Button><Button state={mutation.isPending ? 'loading' : 'idle'} onClick={() => { void archive(); }}>Confirm</Button></>} />}</DialogPresence>
   </>;
 }

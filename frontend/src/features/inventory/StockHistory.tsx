@@ -1,3 +1,4 @@
+import { DialogPresence } from '../../components/ui/DialogPresence';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
@@ -48,11 +49,11 @@ export function StockHistory({ initialProduct, onBack }: { initialProduct: strin
     <PagePart phase="recent"><QueryFeedback query={query} label="Movements" /><UtilityTable title="Movements" data={query.data?.items ?? []} columns={columns} search={search} onSearch={v => {setSearch(v);setPage(1);}}
       sorting={[]} onSorting={() => {}} server loading={query.isPending} error={query.isError && !query.data ? errorMessage(query.error) : undefined} /></PagePart>
     {query.data && !query.isPlaceholderData && <Pagination page={page} total={Math.ceil(query.data.total/20)} onChange={setPage} />}
-    {selected && <PrecisionDialog open onOpenChange={v => {if(!v)setSelected(undefined);}} title="Movement details" description={selected.productName}>
+    <DialogPresence>{selected && <PrecisionDialog open onOpenChange={v => {if(!v)setSelected(undefined);}} title="Movement details" description={selected.productName}>
       <dl className="business-dl"><div><dt>Type</dt><dd>{kinds[selected.kind]}</dd></div><div><dt>Date</dt><dd>{dateTime(selected.createdAt)}</dd></div>
         <div><dt>Quantity</dt><dd>{selected.quantity}</dd></div><div><dt>Unit cost</dt><dd>{money(selected.unitCost)}</dd></div>
         <div><dt>Value</dt><dd>{money(selected.value)}</dd></div><div><dt>Valuation</dt><dd>{selected.valuation.replaceAll('_',' ')}</dd></div>
         {selected.notes && <div><dt>Notes</dt><dd>{selected.notes}</dd></div>}</dl>
-    </PrecisionDialog>}
+    </PrecisionDialog>}</DialogPresence>
   </>;
 }

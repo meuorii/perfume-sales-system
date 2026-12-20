@@ -1,6 +1,7 @@
-import { useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactElement, type ReactNode, type TextareaHTMLAttributes } from 'react';
+import { useContext, useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactElement, type ReactNode, type TextareaHTMLAttributes } from 'react';
 import { Select } from '@base-ui/react/select';
 import { Tooltip } from '@base-ui/react/tooltip';
+import { ModalContext } from './modalContext';
 import { CaretDown, Check, CircleNotch, Eye, EyeSlash, Minus, Plus, WarningCircle } from '@phosphor-icons/react';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'destructive';
@@ -65,12 +66,13 @@ export function PrecisionSelect({ label, value, onChange, options, leading }: {
   label: string; value: string; onChange: (value: string) => void; options: SelectOption[]; leading?: ReactNode;
 }) {
   const id = useId();
+  const inModal = useContext(ModalContext);
   return <div className="field"><label id={id}>{label}</label>
     <Select.Root value={value} onValueChange={v => { if (v !== null) onChange(v); }} items={options}>
       <Select.Trigger className="select-trigger" aria-labelledby={id}>
         {leading}<Select.Value /><Select.Icon className="select-chevron"><CaretDown size={17} /></Select.Icon>
       </Select.Trigger>
-      <Select.Portal><Select.Positioner sideOffset={6} className="select-positioner">
+      <Select.Portal><Select.Positioner sideOffset={6} className={'select-positioner' + (inModal ? ' modal-select-positioner' : '')}>
         <Select.Popup className="select-popup"><Select.List>
           {options.map(option => <Select.Item key={option.value} value={option.value} disabled={option.disabled} className="select-item">
             <Select.ItemText>{option.label}</Select.ItemText><Select.ItemIndicator><Check size={17} /></Select.ItemIndicator>

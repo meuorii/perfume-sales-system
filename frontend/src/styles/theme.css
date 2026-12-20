@@ -39,6 +39,7 @@
   --info: #67A9C6;
   --skeleton: #232A33;
   --overlay: rgb(0 0 0 / .65);
+  --modal-backdrop: rgb(0 0 0 / .55);
   --chart-primary: #67A9C6;
   --chart-secondary: #A8B3C2;
   --shadow-sm: 0 2px 6px rgb(0 0 0 / .16);
@@ -79,6 +80,7 @@
   --info: #28627B;
   --skeleton: #E8EDF1;
   --overlay: rgb(15 23 42 / .45);
+  --modal-backdrop: rgb(17 24 39 / .30);
   --chart-primary: #28627B;
   --chart-secondary: #6B7280;
   --shadow-sm: 0 2px 6px rgb(15 23 42 / .04);
@@ -127,6 +129,7 @@
   --t-icon: 150ms; --t-button: 180ms; --t-press: 120ms; --t-input: 150ms;
   --t-card: 250ms; --t-spotlight: 250ms; --t-indicator: 250ms; --t-dropdown: 180ms;
   --t-dialog: 280ms; --t-dialog-exit: 180ms; --t-toast: 200ms; --t-sidebar: 300ms;
+  --t-modal-backdrop: 180ms; --t-modal-enter: 240ms; --t-modal-exit: 160ms;
   --t-heading: 450ms; --t-component: 400ms; --t-blur: 450ms; --t-number: 350ms;
   --t-receipt: 500ms; --t-progress: 600ms; --t-chart: 650ms;
   --t-stagger: 60ms; --t-stagger-max: 480ms; --t-theme: 200ms; --t-theme-surface: 350ms;
@@ -134,7 +137,7 @@
   --space-card: 24px; --sidebar-expanded: 240px; --sidebar-collapsed: 64px;
 }
 @media (prefers-reduced-motion: no-preference) {
-  html[data-theme-changing], html[data-theme-changing] :where(*) {
+  html[data-theme-changing], html[data-theme-changing] :where(:not(.modal-backdrop, .dialog-popup)) {
     transition-property: color, background-color, border-color, box-shadow, fill, stroke;
     transition-duration: var(--t-theme-surface);
     transition-timing-function: var(--ease-out);
