@@ -8,7 +8,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import ts from 'typescript';
 import * as model from '../src/features/scents/model.ts';
-import { isHeroScrolled } from '../src/features/scents/publicNavigation.ts';
+import { isHeroScrolled, isPublicHeroRoute } from '../src/features/scents/publicNavigation.ts';
 
 const require = createRequire(import.meta.url);
 const h = React.createElement;
@@ -36,14 +36,18 @@ const presentation = load('presentation.tsx', {
 });
 let state;
 let params = new URLSearchParams();
+let pathname = '/scents';
+let heroEnabled;
+let scrolled = false;
+let queryKeys = [];
 const pages = load('PublicPages.tsx', {
   '@phosphor-icons/react':icons,
   '../../components/ui/content':{Skeleton:() => h('div')},
   './model':model, './presentation':presentation, '../../styles/scents.css':{}, '../../styles/public-scents.css':{},
-  './publicNavigation':{useHeroScroll:() => false},
-  'react-router':{Link,NavLink,useLocation:() => ({pathname:'/scents'}),useNavigationType:() => 'POP',useParams:() => ({slug:'test'}),
+  './publicNavigation':{isPublicHeroRoute,useHeroScroll:enabled => {heroEnabled=enabled; return scrolled;}},
+  'react-router':{Link,NavLink,useLocation:() => ({pathname}),useNavigationType:() => 'POP',useParams:() => ({slug:'test'}),
     useSearchParams:() => [params,() => {}]},
-  '@tanstack/react-query':{useQuery:() => state},
+  '@tanstack/react-query':{useQuery:({queryKey}) => {queryKeys.push(queryKey); return state;}},
   'motion/react':{motion,AnimatePresence:({children}) => children,useReducedMotion:() => true},
   '../../components/motion/patterns':{ease:[],timing:{button:.18}},
   '../../components/layout/BrandLogo':{BrandLogo:() => h('img',{alt:'HSI'})},
@@ -160,4 +164,84 @@ test('footer links lead to the collection and omit owner sign in', () => {
   assert.doesNotMatch(html.slice(html.indexOf('<footer')),/Contact|m.me\/hsi/);
   assert.doesNotMatch(html,/Owner sign in|\/login/);
   assert.match(html,/Open navigation/);
+});
+
+test('collection hero uses the graphite asset, shared copy and an in-page action', () => {
+  const png = readFileSync(new URL('../public/scents-collection-available.png',import.meta.url));
+  assert.equal(png.toString('hex',0,8),'89504e470d0a1a0a');
+  assert.equal(png.readUInt32BE(16),1672);
+  assert.equal(png.readUInt32BE(20),941);
+  const hero = renderToStaticMarkup(h(pages.PublicHero,{variant:'collection'}));
+  assert.match(hero,/src="\/scents-collection-available.png"/);
+  assert.match(hero,/alt="HSI Motivational perfume on a graphite background"/);
+  assert.match(hero,/Explore the Collection/);
+  assert.match(hero,/href="#collection-results"/);
+  assert.match(hero,/Browse Collection/);
+  assert.equal((hero.match(/<h1/g) ?? []).length,1);
+  const featured = renderToStaticMarkup(h(pages.PublicHero,{variant:'collection',featured:true}));
+  assert.match(featured,/Featured Scents/);
+  const fallback = renderToStaticMarkup(h(pages.PublicHero,{variant:'collection',asset:null}));
+  assert.doesNotMatch(fallback,/<img/);
+  assert.match(fallback,/Explore the Collection/);
+  assert.match(fallback,/href="#collection-results"/);
+  assert.match(renderToStaticMarkup(h(pages.PublicHero)),/hsi-forest-hero.webp/);
+});
+
+test('collection results retain the same explicit tracks for every result count', () => {
+  for (const count of [1,2,3,4,8]) {
+    const scents = Array.from({length:count},(_,i) => ({...scent,slug:'scent-' + i}));
+    const html = renderToStaticMarkup(h(presentation.ScentCardGrid,{scents}));
+    assert.match(html,/grid-cols-1/);
+    assert.match(html,/min-\[560px\]:grid-cols-2/);
+    assert.match(html,/lg:grid-cols-3 xl:grid-cols-4/);
+    assert.doesNotMatch(html,/max-w-sm/);
+    assert.match(html,new RegExp('data-count="' + count + '"'));
+  }
+  const featured = renderToStaticMarkup(h(presentation.ScentCardGrid,{
+    featured:true,scents:[scent,{...scent,slug:'second'},{...scent,slug:'third'}],
+  }));
+  assert.match(featured,/lg:grid-cols-3/);
+  assert.doesNotMatch(featured,/xl:grid-cols-4/);
+});
+
+test('only home and collection use hero navigation, with a solid surface after scrolling', () => {
+  state = {data:{inquiryUrl:null}};
+  for (const path of ['/','/scents','/scents/','/scents/test','/login']) {
+    pathname = path;
+    scrolled = false;
+    const html = render(pages.PublicShell);
+    const expected = path === '/' || path === '/scents' || path === '/scents/';
+    assert.equal(isPublicHeroRoute(path),expected);
+    assert.equal(heroEnabled,expected);
+    assert.equal(html.includes('lg:bg-transparent'),expected);
+    scrolled = true;
+    assert.doesNotMatch(render(pages.PublicShell),/lg:bg-transparent/);
+  }
+  pathname = '/scents';
+  scrolled = false;
+});
+
+test('filter changes retain selections and reset pagination, and catalog queries preserve searches', () => {
+  const original = new URLSearchParams('featured=true&bestFor=formal-events&page=2');
+  const sorted = model.updateCatalogParams(original,'sort','price_asc');
+  assert.equal(sorted.toString(),'featured=true&bestFor=formal-events&sort=price_asc');
+  assert.equal(original.get('page'),'2');
+  assert.equal(model.updateCatalogParams(sorted,'bestFor','').has('bestFor'),false);
+  assert.equal(model.updateCatalogParams(sorted,'sort','name').has('sort'),false);
+  assert.equal(model.updateCatalogParams(sorted,'page','3').get('page'),'3');
+  for (const search of [
+    'bestFor=formal-events','availability=out_of_stock','search=Erba',
+    'search=missing','sort=price_asc&page=2','featured=true','',
+  ]) {
+    params = new URLSearchParams(search);
+    state = {data:{items:search === 'search=missing' ? [] : [scent],total:search === 'search=missing' ? 0 : 1}};
+    queryKeys = [];
+    const html = render(pages.ScentCatalog);
+    const query = new URLSearchParams(queryKeys.find(key => key[0] === 'public-scents')[1]);
+    for (const [key,value] of params) assert.equal(query.get(key),value);
+    assert.match(html,/id="collection-results"/);
+    if (search === 'search=missing') assert.match(html,/No fragrances found/);
+    else assert.match(html,/Test scent/);
+  }
+  params = new URLSearchParams();
 });

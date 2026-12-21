@@ -68,8 +68,9 @@ export function ScentCard({ scent, preview = false, collectionUrl }: { scent: Sc
 }
 export function ScentCardGrid({ scents, featured = false, collectionUrl }: { scents: Scent[]; featured?: boolean; collectionUrl?: string }) {
   const reduced = useReducedMotion();
-  return <div className={'grid grid-cols-1 gap-x-7 gap-y-10 min-[560px]:grid-cols-2 ' +
-    (scents.length === 1 ? 'max-w-sm' : featured && scents.length === 3 ? 'lg:grid-cols-3' : 'lg:grid-cols-3 xl:grid-cols-4')}
+  const columns = featured && scents.length === 1 ? 'max-w-sm'
+    : featured && scents.length === 3 ? 'lg:grid-cols-3' : 'lg:grid-cols-3 xl:grid-cols-4';
+  return <div className={'grid grid-cols-1 gap-x-7 gap-y-10 min-[560px]:grid-cols-2 ' + columns}
     data-count={scents.length}>{scents.map((scent, index) =>
     <motion.div className="h-full min-w-0" key={scent.slug}
       initial={reduced ? false : { opacity:.9, y:4 }} animate={{ opacity:1, y:0 }}

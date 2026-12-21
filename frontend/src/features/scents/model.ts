@@ -47,6 +47,14 @@ export function catalogParams(values: { search?: string; bestFor?: string; avail
   for (const [key, value] of Object.entries(values)) if (value && value !== 'all' && !(key === 'sort' && value === 'name') && !(key === 'page' && value === '1')) params.set(key, value);
   return params;
 }
+/** Keep other selections when changing a filter, and restart at the first page. */
+export function updateCatalogParams(params: URLSearchParams, key: string, value: string) {
+  const next = new URLSearchParams(params);
+  if (value && value !== 'all' && !(key === 'sort' && value === 'name')) next.set(key, value);
+  else next.delete(key);
+  if (key !== 'page') next.delete('page');
+  return next;
+}
 export function validateGuide(v: Pick<Guide, 'slug'|'mainNotes'|'bestFor'|'weatherRating'|'shortDescription'|'description'|'scentProfile'>, publishing: boolean) {
   const errors: Record<string, string> = {};
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(v.slug) || v.slug.length > 100) errors.slug = 'Use lowercase letters, numbers and single hyphens.';

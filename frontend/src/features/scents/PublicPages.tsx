@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { z } from 'zod';
 import { Link, NavLink, useLocation, useNavigationType, useParams, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
@@ -10,15 +10,19 @@ import { Skeleton } from '../../components/ui/content';
 import { ThemeControl } from '../../app/theme';
 import { ease, timing, indicatorSpring } from '../../components/motion/patterns';
 import { request } from '../business/api';
-import { catalogParams, catalogSchema, detailSchema, occasionLabel, occasions, safeInquiry } from './model';
+import { catalogParams, catalogSchema, detailSchema, occasionLabel, occasions, safeInquiry, updateCatalogParams } from './model';
 import { ScentCardGrid, ScentPresentation } from './presentation';
-import { useHeroScroll } from './publicNavigation';
+import { isPublicHeroRoute, useHeroScroll } from './publicNavigation';
 
 const width = 'mx-auto w-full max-w-[1440px] px-5 md:px-8 xl:px-16';
 const focus = 'focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus-ring';
 const action = `inline-flex min-h-12 items-center justify-center gap-3 rounded-md bg-primary px-6 text-base font-semibold text-primary-foreground transition-colors duration-200 hover:bg-primary-hover ${focus}`;
 const heading = 'text-[clamp(1.75rem,3.2vw,2.9rem)] font-semibold leading-[1.12] tracking-[-.045em]';
 const textLink = 'inline-flex items-center gap-2 font-semibold text-primary transition-colors hover:text-primary-hover';
+const heroTitle = 'mt-4 max-w-[11ch] text-[clamp(2.6rem,6.2vw,6.5rem)] font-semibold leading-[1.01] tracking-[-.055em]';
+const heroEyebrow = 'text-xs font-medium uppercase tracking-[.16em] text-[#b9ccd1]';
+const heroCopy = 'mt-5 max-w-[39ch] text-base leading-relaxed text-[#d1dbd6] md:text-lg';
+const heroAction = action + ' mt-7';
 
 function MobileMenu({children, reduced}: {children:ReactNode; reduced:boolean|null}) {
   const present = useIsPresent();
@@ -37,21 +41,21 @@ function FilterDisclosure({children, reduced}: {children:ReactNode; reduced:bool
 export function PublicShell({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
   const navigation = useNavigationType();
-  const hasHero = pathname === '/';
-  const scrolled = useHeroScroll(hasHero);
+  const previousPath = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (previousPath.current !== pathname && navigation !== 'POP') window.scrollTo(0, 0);
+    previousPath.current = pathname;
+  }, [pathname, navigation]);
+  const hasHero = isPublicHeroRoute(pathname);
+  const scrolled = useHeroScroll(hasHero, pathname);
   const [menuOpen,setMenuOpen] = useState(false);
   const reduced = useReducedMotion();
   const header = useRef<HTMLElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
-  const previousPath = useRef<string | null>(null);
   const info = useQuery({ queryKey:['public-guide-info'], queryFn:({signal}) =>
     request('/public/guide-info',z.object({inquiryUrl:z.string().nullable()}),{signal}), staleTime:30_000 });
   const inquiry = safeInquiry(info.data?.inquiryUrl ?? null);
   const transparent = hasHero && !scrolled && !menuOpen;
-  useEffect(() => {
-    if (previousPath.current !== pathname && navigation !== 'POP') window.scrollTo(0, 0);
-    previousPath.current = pathname;
-  }, [pathname, navigation]);
   useEffect(() => {
     if (!menuOpen) return;
     function close(event: PointerEvent) {
@@ -82,7 +86,7 @@ export function PublicShell({ children }: { children: ReactNode }) {
   return <div className="flex min-h-dvh flex-col bg-background text-base leading-relaxed text-foreground">
     <header ref={header} className={`sticky top-0 z-30 border-b transition-[background-color,border-color,color] duration-[var(--t-button)] ease-[var(--ease-out)] motion-reduce:transition-none
       ${hasHero ? 'lg:-mb-[73px]' : ''} ${transparent
-        ? 'border-transparent bg-[#080d09] text-white lg:border-transparent lg:bg-transparent'
+        ? `border-transparent ${pathname === '/' ? 'bg-[#080d09]' : 'bg-[#0b0d0f]'} text-white lg:border-transparent lg:bg-transparent`
         : 'border-border bg-sidebar text-foreground'}`}>
       {transparent && <div aria-hidden className="pointer-events-none absolute inset-0 hidden bg-linear-to-b from-black/40 to-transparent lg:block" />}
       <div className={`relative grid h-16 grid-cols-[1fr_auto_auto] items-center gap-2 md:h-[72px] md:grid-cols-[1fr_auto_1fr] ${width}`}>
@@ -105,7 +109,7 @@ export function PublicShell({ children }: { children: ReactNode }) {
         {inquiry && <a href={inquiry} target="_blank" rel="noopener noreferrer" onClick={() => setMenuOpen(false)} className="min-h-11 px-3 py-2.5">Inquire</a>}
       </MobileMenu>}</AnimatePresence>
     </header>
-    <main className={`flex-1 pb-12 md:pb-20 ${hasHero || pathname === '/scents' ? '' : width}`}>{children}</main>
+    <main className={`flex-1 pb-12 md:pb-20 ${hasHero ? '' : width}`}>{children}</main>
     <footer className="border-t border-border-strong bg-sidebar">
       <div className={`${width} grid gap-8 py-10 md:grid-cols-[2fr_1fr] md:py-16`}>
         <div className="space-y-3"><Link to="/" aria-label="HSI home" className={`inline-flex items-center gap-2.5 ${focus}`}>{brand()}</Link>
@@ -138,25 +142,36 @@ function State({loading,error,retry,empty,detail}: {loading?:boolean; error?:boo
   </div>;
 }
 
-export function PublicHero({asset = '/hsi-forest-hero.webp'}: {asset?:string|null}) {
+export function PublicHero({asset, variant = 'home', featured = false}: {
+  asset?:string|null; variant?:'home'|'collection'; featured?:boolean;
+}) {
   const [failed,setFailed] = useState(false);
   const reduced = useReducedMotion();
-  return <section className="relative isolate overflow-hidden bg-[#080d09] text-white">
-    {asset && !failed && <img src={asset} alt="HSI Motivational perfume on forest moss" width={1672} height={941}
+  const collection = variant === 'collection';
+  const image = asset === undefined ? collection ? '/scents-collection-available.png' : '/hsi-forest-hero.webp' : asset;
+  return <section className={`relative isolate overflow-hidden text-white ${collection ? 'bg-[#0b0d0f]' : 'bg-[#080d09]'}`}>
+    {image && !failed && <img src={image}
+      alt={collection ? 'HSI Motivational perfume on a graphite background' : 'HSI Motivational perfume on forest moss'} width={1672} height={941}
       fetchPriority="high" onError={() => setFailed(true)}
-      className="block h-auto w-full lg:absolute lg:inset-0 lg:h-full lg:object-cover lg:object-center" />}
-    <div className="relative flex items-center py-8 lg:min-h-[clamp(540px,50vw,1000px)] lg:py-24">
+      className={`block h-auto w-full lg:absolute lg:inset-0 lg:h-full lg:object-cover lg:object-center ${collection ? 'min-[1921px]:lg:object-contain' : ''}`} />}
+    <div className={`relative flex items-center py-8 ${collection
+      ? 'lg:min-h-[clamp(500px,48vw,920px)] lg:py-16'
+      : 'lg:min-h-[clamp(540px,50vw,1000px)] lg:py-24'}`}>
       <div className={width}>
         <div className="max-w-[560px]">
           <motion.p initial={reduced ? false : {opacity:.85,y:5}} animate={{opacity:1,y:0}}
-            transition={{duration:timing.heading,ease}} className="text-xs font-medium uppercase tracking-[.16em] text-[#b9ccd1]">HSI Motivational Perfumes</motion.p>
+            transition={{duration:timing.heading,ease}} className={heroEyebrow}>
+            {collection ? 'HSI Fragrance Collection' : 'HSI Motivational Perfumes'}</motion.p>
           <motion.h1 initial={reduced ? false : {opacity:.9,y:7}} animate={{opacity:1,y:0}}
-            transition={{duration:timing.heading,ease}}
-            className="mt-4 max-w-[11ch] text-[clamp(2.6rem,6.2vw,6.5rem)] font-semibold leading-[1.01] tracking-[-.055em]">Find your signature scent.</motion.h1>
-          <p className="mt-5 max-w-[39ch] text-base leading-relaxed text-[#d1dbd6] md:text-lg">
-            Explore HSI Motivational Perfumes and discover scents for your style, occasion, and weather.
+            transition={{duration:timing.heading,ease}} className={heroTitle}>
+            {collection ? featured ? 'Featured Scents' : 'Explore the Collection' : 'Find your signature scent.'}</motion.h1>
+          <p className={heroCopy}>
+            {collection ? 'Discover HSI fragrances for your mood, style, and occasion.'
+              : 'Explore HSI Motivational Perfumes and discover scents for your style, occasion, and weather.'}
           </p>
-          <Link to="/scents" className={action + ' mt-7'}>Browse Scents <ArrowRight size={19} aria-hidden /></Link>
+          {collection
+            ? <a href="#collection-results" className={heroAction}>Browse Collection <ArrowRight size={19} aria-hidden /></a>
+            : <Link to="/scents" className={heroAction}>Browse Scents <ArrowRight size={19} aria-hidden /></Link>}
         </div>
       </div>
     </div>
@@ -209,17 +224,6 @@ export function PublicHome() {
   </>;
 }
 
-function CollectionIntro({featured}: {featured:boolean}) {
-  return <section className="border-b border-border bg-surface">
-    <div className={width + ' grid items-end gap-4 py-10 md:grid-cols-[1.4fr_1fr] md:gap-10 md:py-14 xl:py-16'}>
-      <div><p className="text-xs font-medium uppercase tracking-[.16em] text-primary">HSI Fragrance Collection</p>
-        <h1 className="mt-3 text-[clamp(2.3rem,4.8vw,4.6rem)] font-semibold leading-[1.05] tracking-[-.05em]">
-          {featured ? 'Featured Scents' : 'Explore the Collection'}</h1></div>
-      <p className="max-w-[42ch] text-base leading-relaxed text-secondary-foreground md:text-lg">Discover fragrances for your mood, style, and occasion.</p>
-    </div>
-  </section>;
-}
-
 export function ScentCatalog() {
   const [params,setParams] = useSearchParams();
   const [filtersOpen,setFiltersOpen] = useState(false);
@@ -258,14 +262,11 @@ export function ScentCatalog() {
   if (featured) query.set('featured','true');
   const scents = useScents(query,true);
   function change(key:string,value:string) {
-    const next = new URLSearchParams(params);
-    if (value && value !== 'all' && !(key === 'sort' && value === 'name')) next.set(key,value); else next.delete(key);
-    if (key !== 'page') next.delete('page');
-    setParams(next,{replace:key === 'search'});
+    setParams(updateCatalogParams(params,key,value),{replace:key === 'search'});
   }
   const control = `min-h-11 rounded-lg border border-border-strong bg-surface px-3 text-foreground ${focus}`;
   return <>
-    <CollectionIntro featured={featured} />
+    <PublicHero variant="collection" featured={featured} />
     <section id="collection-results" className={`${width} scroll-mt-20 py-10 md:py-14`}>
       <div className="grid gap-5">
         <h2 className={heading}>Fragrances</h2>

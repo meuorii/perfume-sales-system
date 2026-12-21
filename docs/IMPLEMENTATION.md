@@ -311,3 +311,11 @@ The collection has a compact typographic introduction, a search and sorting tool
 Heading defaults now live in Tailwind's base layer so component utilities can set the public typography scale. Public layouts use responsive utilities and existing theme tokens. Motion provides brief entrances and navigation feedback with reduced-motion alternatives. Admin preview styles remain in the scent stylesheet.
 
 Typecheck, lint, 34 unit tests and the production build passed. Eight existing lint warnings and the Vite chunk-size warning remain. Local Chrome screenshots with isolated fixtures were inspected for the desktop home, collection and profile. Mobile device metrics showed no horizontal overflow at 393 px. Complete interactive journeys, light theme and all requested widths remain unverified. No backend or database changes or deployment were performed.
+
+## Scents Collection Hero and Grid
+
+The collection uses the supplied 1672 × 941 graphite campaign PNG through the shared public hero. Home retains the forest asset. Desktop navigation overlays both heroes and transitions to its themed surface on scroll. At smaller widths the complete image sits above the copy.
+
+Collection results retain explicit one-, two-, three- and four-column tracks at the existing breakpoints. A single result occupies the first standard track. The homepage featured layout remains separate. Filter changes preserve other URL parameters and reset pagination.
+
+Typecheck, lint, 38 unit tests and the production build passed. Lint reported eight existing warnings and Vite reported its existing chunk-size warning. Responsive behavior was reviewed from source only. Browser and screenshot verification were intentionally omitted as requested.
