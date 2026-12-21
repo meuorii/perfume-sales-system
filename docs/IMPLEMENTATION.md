@@ -1,5 +1,29 @@
 # HSI implementation tracker
 
+## Public Scent Guide V2.1 — Complete Premium Redesign
+
+The homepage preserves the campaign photograph at its intrinsic ratio across screen sizes. Desktop copy sits over the left side of the photograph and mobile copy appears below it. The public header includes an animated active indicator, compact mobile navigation and the existing theme control. The footer includes brand and navigation links.
+
+Featured scents use a lead photograph when three results are available. The collection preview uses a compact grid and avoids repeating featured entries. Occasion links use open navigation rows. Public cards place full photographs above the name, price, volume, description and notes. Catalog controls support individual filter removal and retain results during updates.
+
+Detail pages pair a large photograph with identity and inquiry, followed by ordered notes, profile, occasions and weather. Owner previews retain their separate presentation. Existing API contracts, image access, themes and business data remain unchanged.
+
+Motion uses the project easing and timing tokens for navigation, text entrances, section reveals, card stagger and weather indicators. Reduced motion disables decorative movement.
+
+Typecheck, lint, 32 unit tests and the production build passed. Lint reported eight existing warnings and Vite reported a large bundle. Browser attempts timed out connecting to the local preview, so visual inspection at the requested widths and theme combinations remains outstanding. No backend or database changes were made.
+
+## Public Scent Guide V2 — Luxury Fragrance Editorial
+
+The public homepage, collection and scent detail routes now use a photographic campaign hero, editorial spacing, responsive product cards and occasion navigation. The catalog retains URL-backed filters, search and pagination. Details retain the supplied notes, weather recommendation, related scent order and safe Messenger inquiry.
+
+The supplied `frontend/public/hsi-hero.png` is preserved alongside the optimized `frontend/public/hsi-forest-hero.webp` used by the hero. The hero loads independently of the catalog. Tablet and mobile layouts place copy below an intentional photographic crop. No dedicated portrait asset was supplied. A dark surface and readable copy remain available if the image fails.
+
+Shared cards and product presentations retain a preview mode for the owner workspace. Public styling is scoped to the public shell. Motion uses existing timing and easing tokens for entrances, disclosures, card transitions and weather indicators. Reduced-motion preferences suppress decorative movement. The existing dark, light and system themes remain in use.
+
+Public API contracts and private image proxy behavior are unchanged. No backend or database changes, imports, publication or production writes were required.
+
+Typecheck, lint, all 30 frontend unit tests and the production build passed. Lint reports eight existing warnings, and Vite reports a large bundle. The local preview server started, but the browser could not connect to either localhost address. Responsive layouts, theme appearance and keyboard behavior still need visual verification in a connected browser. Admin preview rendering is covered by the scent tests.
+
 ## Repository hygiene
 
 Phase 1.1 refined the root `.gitignore` for frontend output, private configuration, Cargo artifacts, Supabase local metadata, database backups, runtime exports, diagnostics, deployment tools and local editor/agent state. Source, migrations, SQLx metadata, configuration templates, lockfiles, references and shared editor settings remain trackable.
@@ -265,3 +289,25 @@ If the checks confirm grant drift, review pending migrations and use the existin
 Open **Scent Guides → Import JSON → Load HSI Template → Preview Import → Import 8 Guides**, then review the drafts. Retry an availability failure in the same workspace to retain the key. Revalidate after a conflict. No live Supabase import or permission changes were performed during development.
 
 Rust formatting, locked check, all-target Clippy and tests passed with 43 tests passing and two disposable-database tests ignored. Frontend typecheck, lint and 26 unit tests passed with eight existing lint advisories. The isolated body-limit test exercised the bundled commit payload. The opt-in database test covers eight drafts, relationships, replay and claim rollback, but was not run without a designated disposable database.
+
+## Public Fragrance Experience V2.2
+
+The desktop navigation overlays the home and collection photography at the top of the page. After 32 px of scrolling it transitions to the active theme's readable surface. Detail pages use the surface immediately. The scroll listener updates React state only when the threshold changes. Mobile uses a compact header and an accessible, dismissible navigation disclosure.
+
+The collection opens with the existing forest campaign image and a link to the results. Search remains debounced and URL-backed. Occasion controls, availability and sorting update the existing query parameters and reset pagination. Active filters can be removed individually. Previous results remain visible with an updating message during requests.
+
+Fragrance cards emphasize complete product photographs, identity, price and notes. The profile separates the image and identity from scent character, numbered notes, occasions, weather suitability and the full description. The footer provides collection navigation and a safe inquiry link when configured. Owner sign-in remains available at its direct route.
+
+Public layout, spacing, typography, surfaces and ordinary interactions use Tailwind utilities. The remaining scent stylesheet supports owner previews and guide management. Motion handles the navigation indicator, disclosures, weather position and brief entrances. Reduced-motion preferences disable or shorten these effects. Smaller screens stack the image and text, with filter controls in a disclosure and the product grid adapting to available width.
+
+Frontend typecheck, lint, all 34 unit tests and the production build passed. Eight existing lint warnings and the Vite chunk-size warning remain. The browser could not connect to the local preview, so visual checks at the requested viewport sizes and in both themes remain pending. No backend or database changes were required. No deployment or live data writes were performed.
+
+## Public Scent Experience — Complete Redesign
+
+The homepage uses the forest campaign photograph with a transparent desktop navigation overlay and a theme-aware surface after scrolling. Desktop fitting preserves the bottle within the observed composition. Smaller screens display the full landscape image above the copy. A dedicated portrait campaign asset is unavailable.
+
+The collection has a compact typographic introduction, a search and sorting toolbar, occasion navigation and a mobile filter dialog. Collection links retain their filter URL when returning from a profile. Cards use an even grid and the profile places notes, occasions and weather beside the image, followed by editorial sections. The footer contains brand and Explore navigation without a Contact column.
+
+Heading defaults now live in Tailwind's base layer so component utilities can set the public typography scale. Public layouts use responsive utilities and existing theme tokens. Motion provides brief entrances and navigation feedback with reduced-motion alternatives. Admin preview styles remain in the scent stylesheet.
+
+Typecheck, lint, 34 unit tests and the production build passed. Eight existing lint warnings and the Vite chunk-size warning remain. Local Chrome screenshots with isolated fixtures were inspected for the desktop home, collection and profile. Mobile device metrics showed no horizontal overflow at 393 px. Complete interactive journeys, light theme and all requested widths remain unverified. No backend or database changes or deployment were performed.
