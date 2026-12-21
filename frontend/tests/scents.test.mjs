@@ -9,6 +9,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import ts from 'typescript';
 import * as model from '../src/features/scents/model.ts';
 import { isHeroScrolled, isPublicHeroRoute } from '../src/features/scents/publicNavigation.ts';
+import * as layout from '../src/features/scents/publicLayout.ts';
+import { entranceDelay } from '../src/components/motion/lifecycle.ts';
 
 const require = createRequire(import.meta.url);
 const h = React.createElement;
@@ -27,16 +29,26 @@ const icons = Object.fromEntries(['ArrowLeft','ArrowRight','Fire','Snowflake','I
   .map(name => [name, () => h('svg',{'aria-hidden':true})]));
 const motion = { span:({children, className, style}) => h('span',{className,style},children),
   div:({children,className}) => h('div',{className},children),
-  ...Object.fromEntries(['p','h1','section','nav'].map(tag => [tag,({children,className}) => h(tag,{className},children)])) };
+  ...Object.fromEntries(['p','h1','section','nav','button'].map(tag => [tag,({children,className}) => h(tag,{className},children)])) };
 const NavLink = ({children,to}) => h('a',{href:to},typeof children === 'function' ? children({isActive:to === '/'}) : children);
+const content = {Skeleton:({className}) => h('div',{className:'skeleton ' + className,'aria-hidden':true})};
+const pageMotion = load('../../components/motion/pageMotion.ts', {'./lifecycle':{entranceDelay}});
+const coordination = load('../../components/motion/coordination.tsx', {'./pageMotion':pageMotion});
+const images = load('publicImage.ts', {});
+const loading = load('publicLoading.tsx', {'../../components/ui/content':content,'./publicLayout':layout,
+  'motion/react':{motion,AnimatePresence:({children}) => children,useIsPresent:() => true,useReducedMotion:() => true},
+  '../../components/motion/patterns':{ease:[],timing:{button:.18}}});
 const presentation = load('presentation.tsx', {
   '@phosphor-icons/react':icons,
   './model':model, 'react-router':{Link}, 'motion/react':{motion,useReducedMotion:() => true},
+  './publicLayout':layout, './publicImage':images, '../../components/ui/content':content,
+  '../../components/motion/pageMotion':pageMotion,
   '../../components/motion/patterns':{ease:[],timing:{button:.18}},
 });
 let state;
 let params = new URLSearchParams();
 let pathname = '/scents';
+let currentSlug = 'test';
 let heroEnabled;
 let scrolled = false;
 let queryKeys = [];
@@ -44,11 +56,13 @@ const pages = load('PublicPages.tsx', {
   '@phosphor-icons/react':icons,
   '../../components/ui/content':{Skeleton:() => h('div')},
   './model':model, './presentation':presentation, '../../styles/scents.css':{}, '../../styles/public-scents.css':{},
+  './publicLayout':layout, './publicImage':images, './publicLoading':loading,
+  '../../components/motion/pageMotion':pageMotion, '../../components/motion/coordination':coordination,
   './publicNavigation':{isPublicHeroRoute,useHeroScroll:enabled => {heroEnabled=enabled; return scrolled;}},
-  'react-router':{Link,NavLink,useLocation:() => ({pathname}),useNavigationType:() => 'POP',useParams:() => ({slug:'test'}),
+  'react-router':{Link,NavLink,useLocation:() => ({pathname}),useNavigationType:() => 'POP',useParams:() => ({slug:currentSlug}),
     useSearchParams:() => [params,() => {}]},
-  '@tanstack/react-query':{useQuery:({queryKey}) => {queryKeys.push(queryKey); return state;}},
-  'motion/react':{motion,AnimatePresence:({children}) => children,useReducedMotion:() => true},
+  '@tanstack/react-query':{useQuery:({queryKey}) => {queryKeys.push(queryKey); return typeof state === 'function' ? state(queryKey) : state;}},
+  'motion/react':{motion,AnimatePresence:({children}) => children,useReducedMotion:() => true,useIsPresent:() => true},
   '../../components/motion/patterns':{ease:[],timing:{button:.18}},
   '../../components/layout/BrandLogo':{BrandLogo:() => h('img',{alt:'HSI'})},
   '../../app/theme':{ThemeControl:() => h('button',null,'Theme')},
@@ -110,9 +124,48 @@ test('stock, price, volume and preview are rendered from the supplied scent', ()
 
 test('detail supports loading and not found states', () => {
   state = {isPending:true};
-  assert.match(render(pages.ScentDetail),/Loading scents/);
+  assert.match(render(pages.ScentDetail),/Loading fragrance profile/);
   state = {isError:true,error:Object.assign(new Error('Not found'),{status:404})};
   assert.match(render(pages.ScentDetail),/Scent not found/);
+});
+
+test('character formatting groups short attributes and preserves prose and empty values', () => {
+  assert.deepEqual(model.formatScentCharacter(' Citrus, Fresh, , citrus, Juicy ').descriptors,['Citrus','Fresh','Juicy']);
+  assert.deepEqual(model.formatScentCharacter(null),{descriptors:[],text:''});
+  const prose = 'A fresh citrus opening, with a warm woody drydown.';
+  assert.deepEqual(model.formatScentCharacter(prose),{descriptors:[],text:prose});
+  const html = renderToStaticMarkup(h(presentation.ScentPresentation,{scent:{...scent,scentProfile:'Citrus, Fresh, Juicy'}}));
+  for (const value of ['Scent Character','Citrus','Fresh','Juicy']) assert.ok(html.includes(value));
+  assert.doesNotMatch(renderToStaticMarkup(h(presentation.ScentPresentation,{scent:{...scent,scentProfile:''}})),/Scent Character/);
+});
+
+test('initial collection loading keeps the hero and controls alongside grid placeholders', () => {
+  state = {isPending:true};
+  const html = render(pages.ScentCatalog);
+  for (const value of ['scents-collection-available.png','Explore the Collection','Search scents','Loading fragrances']) assert.ok(html.includes(value));
+  state = {data:{items:[scent],total:1},isFetching:true};
+  const cached = render(pages.ScentCatalog);
+  assert.match(cached,/Test scent/); assert.doesNotMatch(cached,/Loading fragrances/);
+  state = {isError:true,refetch(){}};
+  const error = render(pages.ScentCatalog);
+  assert.match(error,/Unable to load scents/); assert.doesNotMatch(error,/Loading fragrances/);
+});
+
+test('cached profiles survive background errors and missing artwork leaves hero copy usable', () => {
+  state = {data:{scent,relatedScents:[]},isError:true};
+  assert.match(render(pages.ScentDetail),/Test scent/);
+  const html = renderToStaticMarkup(h(pages.PublicHero,{asset:null,variant:'collection'}));
+  assert.match(html,/Browse Collection/);
+  assert.doesNotMatch(html,/<img/);
+  state = {data:{scent,relatedScents:[]},isError:true,error:Object.assign(new Error('Gone'),{status:404})};
+  assert.match(render(pages.ScentDetail),/Scent not found/);
+});
+
+test('cached image readiness distinguishes completed, failed and pending images', () => {
+  assert.equal(images.readCachedImage({complete:true,naturalWidth:200}),'ready');
+  assert.equal(images.readCachedImage({complete:true,naturalWidth:0,loading:'eager',getAttribute:() => '/hero'}),'error');
+  assert.equal(images.readCachedImage({complete:true,naturalWidth:0,loading:'lazy'}),null);
+  assert.equal(images.readCachedImage({complete:false}),null);
 });
 
 test('catalog retains supported filters and omits defaults', () => {
@@ -131,6 +184,8 @@ test('weather motion is immediate for reduced-motion users', () => {
   let indicator;
   const reducedPresentation = load('presentation.tsx', {
     '@phosphor-icons/react':icons, './model':model, 'react-router':{Link},
+    './publicLayout':layout, './publicImage':images, '../../components/ui/content':content,
+    '../../components/motion/pageMotion':pageMotion,
     'motion/react':{useReducedMotion:() => true, motion:{span:props => {
       indicator = props;
       return h('span', {className:props.className});
@@ -244,4 +299,44 @@ test('filter changes retain selections and reset pagination, and catalog queries
     else assert.match(html,/Test scent/);
   }
   params = new URLSearchParams();
+});
+
+
+test('public notes are an unnumbered list in source order and preview remains compatible', () => {
+  const sample = {...scent,mainNotes:['Mango','Ginger','Lemon']};
+  const html = renderToStaticMarkup(h(presentation.ScentPresentation,{scent:sample}));
+  const notes = html.match(/<h2[^>]*>Main Notes<\/h2>([\s\S]*?)<\/section>/)[1];
+  assert.match(notes, /<ul/);
+  assert.doesNotMatch(notes, /01|02|03|<ol/);
+  assert.ok(notes.indexOf('Mango') < notes.indexOf('Ginger'));
+  assert.ok(notes.indexOf('Ginger') < notes.indexOf('Lemon'));
+  const preview = renderToStaticMarkup(h(presentation.ScentPresentation,{scent:sample,preview:true}));
+  assert.match(preview,/Preview/);
+  assert.match(preview,/Mango/);
+});
+
+test('public sections use coordinated phases only after readiness', () => {
+  const hero = h(pages.PublicHero);
+  const wrap = ready => h(pageMotion.PageContext.Provider,{value:{ready,release(){}}},hero);
+  assert.doesNotMatch(renderToStaticMarkup(wrap(false)),/data-motion-phase/);
+  const html = renderToStaticMarkup(wrap(true));
+  assert.match(html,/data-motion-phase="heading"/);
+  assert.match(html,/data-motion-phase="toolbar"/);
+  assert.match(html,/data-motion-phase="card"/);
+  assert.equal(entranceDelay('card',100),480);
+});
+
+test('profile navigation uses the requested slug and never reuses another profile', () => {
+  state = key => key[1] === 'test'
+    ? {data:{scent,relatedScents:[]},isPending:false}
+    : {isPending:true};
+  currentSlug = 'test';
+  assert.match(render(pages.ScentDetail),/Test scent/);
+  currentSlug = 'another-scent';
+  const loading = render(pages.ScentDetail);
+  assert.match(loading,/Loading fragrance profile/);
+  assert.doesNotMatch(loading,/Test scent/);
+  assert.deepEqual(queryKeys.at(-1),['public-scent','another-scent']);
+  currentSlug = 'test';
+  state = undefined;
 });

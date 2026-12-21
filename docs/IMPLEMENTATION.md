@@ -319,3 +319,23 @@ The collection uses the supplied 1672 × 941 graphite campaign PNG through the s
 Collection results retain explicit one-, two-, three- and four-column tracks at the existing breakpoints. A single result occupies the first standard track. The homepage featured layout remains separate. Filter changes preserve other URL parameters and reset pagination.
 
 Typecheck, lint, 38 unit tests and the production build passed. Lint reported eight existing warnings and Vite reported its existing chunk-size warning. Responsive behavior was reviewed from source only. Browser and screenshot verification were intentionally omitted as requested.
+
+## Public Hierarchy, Motion and Loading Refinement
+
+Scent Character now groups short comma-separated attributes under a compact heading and preserves descriptive prose. About This Fragrance uses the same heading tier. Owner previews retain their existing presentation.
+
+Public heroes load their local artwork independently of product requests. A graphite placeholder occupies the artwork area until it is ready, while navigation and hero copy remain usable. Homepage and collection grids use square, responsive card placeholders with matching text rows. The profile has a breadcrumb, image and information skeleton. Product images reserve square space, recognize cached images and show a fallback on failure.
+
+Public entrances, filter disclosures and status messages use existing motion timing and reduced-motion preferences. Cached results remain visible during background requests, and collection filters retain previous results with an updating status. Missing profiles return the not-found view.
+
+Frontend typecheck, lint, all 42 unit tests and the production build passed. Eight existing lint warnings and the Vite chunk-size warning remain. Responsive layouts, motion and loading behavior were reviewed from source only. Browser automation and screenshots were intentionally omitted. No backend or database changes, deployment or push were performed.
+
+## Public Motion and Main Notes
+
+Public Main Notes now uses an unordered list of names in their original order. The owner preview remains unchanged.
+
+Public content reuses the owner’s PageMotion readiness latch and phased CSS entrances. The latch is keyed by pathname, so changing collection filters does not restart the hero or shell. Profile navigation uses the requested slug’s query. Static routes release immediately, and profiles release when their query settles, including errors. Image readiness remains independent.
+
+Home and collection grids and profiles fade outgoing skeletons while content enters. Cached results remain available immediately. Reduced-motion preferences disable phased movement, stagger and decorative scaling. Navigation and footer remain outside the route entrance.
+
+Frontend typecheck, lint, 45 unit tests and the production build passed. Eight existing lint warnings and the Vite chunk-size warning remain. Responsive behavior and motion were reviewed from source only. Browser automation and screenshots were omitted as requested. No backend or database changes, deployment or push were performed.

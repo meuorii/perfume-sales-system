@@ -14,6 +14,22 @@ export const scentSchema = z.object({
   inquiryUrl: z.string().nullable(), mainNotes: z.array(z.string()), bestFor: z.array(z.string()),
 });
 export type Scent = z.infer<typeof scentSchema>;
+/** Split short attribute lists while preserving descriptive prose. */
+export function formatScentCharacter(value: string | null | undefined): { descriptors: string[]; text: string } {
+  const text = value?.trim() ?? '';
+  const parts = text.split(',').map(part => part.trim()).filter(Boolean);
+  const isList = text.includes(',') && parts.length > 0 && parts.every(part =>
+    /^[\p{L}\p{N}][\p{L}\p{N} '’/-]{0,34}$/u.test(part) && part.split(/\s+/).length <= 3
+      && !/^(a|an|the|with|and|it|this|that)\b/i.test(part));
+  const seen = new Set<string>();
+  const descriptors = isList ? parts.filter(part => {
+    const key = part.toLocaleLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  }) : [];
+  return { descriptors, text };
+}
 export const catalogSchema = z.object({ items: z.array(scentSchema), total: z.number() });
 export const detailSchema = z.object({ scent: scentSchema, relatedScents: z.array(scentSchema) });
 export const guideSchema = z.object({

@@ -3,7 +3,11 @@ import { useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { Link } from 'react-router';
 import { ease, timing } from '../../components/motion/patterns';
-import { type Scent, occasionLabel, publicPrice, safeInquiry, weatherLabels } from './model';
+import { usePagePart } from '../../components/motion/pageMotion';
+import { type Scent, formatScentCharacter, occasionLabel, publicPrice, safeInquiry, weatherLabels } from './model';
+import { profileGrid, profileHeading, publicGridBase, publicGridTracks } from './publicLayout';
+import { readCachedImage, type ImageStatus } from './publicImage';
+import { Skeleton } from '../../components/ui/content';
 
 const occasionIcons: Record<string, typeof CalendarBlank> = {
   everyday:CalendarBlank, 'date-night':Heart, 'formal-events':Sparkle, evening:MoonStars,
@@ -23,13 +27,29 @@ export function WeatherMeter({ rating, publicView = false }: { rating: number; p
   </div>;
 }
 export function ScentImage({ src, name, eager = false, publicView = false }: { src: string | null; name: string; eager?: boolean; publicView?: boolean }) {
+  if (publicView) return <PublicScentImage key={src ?? 'empty'} src={src} name={name} eager={eager} />;
   return <ImageContent key={src ?? 'empty'} src={src} name={name} eager={eager} publicView={publicView} />;
+}
+function PublicScentImage({ src, name, eager }: { src: string | null; name: string; eager: boolean }) {
+  const [status, setStatus] = useState<ImageStatus>('loading');
+  const unavailable = !src || status === 'error';
+  return <div className="relative grid aspect-square min-w-0 place-items-center overflow-hidden rounded-xl bg-surface-elevated">
+    {unavailable
+      ? <span className="grid justify-items-center gap-2 text-sm text-secondary-foreground"><ImageSquare size={30} aria-hidden /> Image unavailable</span>
+      : <>
+        {status === 'loading' && <Skeleton className="absolute inset-0 rounded-none motion-reduce:animate-none!" />}
+        <img ref={node => { const cached = readCachedImage(node); if (cached) setStatus(cached); }} src={src} alt={name + ' perfume bottle'} loading={eager ? 'eager' : 'lazy'} decoding="async"
+          onLoad={() => setStatus('ready')} onError={() => setStatus('error')}
+          className={'relative h-full min-h-0 w-full object-contain transition-[opacity,scale] duration-[var(--t-card)] motion-reduce:scale-none motion-reduce:transition-none ' +
+            (status === 'ready' ? 'opacity-100 motion-safe:group-hover:scale-[1.025]' : 'opacity-0')} />
+      </>}
+  </div>;
 }
 function ImageContent({ src, name, eager, publicView }: { src: string | null; name: string; eager: boolean; publicView: boolean }) {
   const [failed,setFailed] = useState(false);
   return <div className={publicView ? 'grid aspect-square min-w-0 place-items-center overflow-hidden rounded-xl bg-surface-elevated' : 'scent-image'}>{src && !failed
     ? <img src={src} alt={name + ' perfume bottle'} loading={eager ? 'eager' : 'lazy'} decoding="async" onError={() => setFailed(true)}
-      className={publicView ? 'h-full min-h-0 w-full object-contain transition-transform duration-200 group-hover:scale-[1.025] motion-reduce:transform-none' : undefined} />
+      className={publicView ? 'h-full min-h-0 w-full object-contain transition-transform duration-200 motion-safe:group-hover:scale-[1.025] motion-reduce:transform-none' : undefined} />
     : <span className={publicView ? 'grid justify-items-center gap-2 text-sm text-secondary-foreground' : 'scent-image-empty'}><ImageSquare size={30} aria-hidden /> Image unavailable</span>}</div>;
 }
 export function ScentCard({ scent, preview = false, collectionUrl }: { scent: Scent; preview?: boolean; collectionUrl?: string }) {
@@ -49,7 +69,7 @@ export function ScentCard({ scent, preview = false, collectionUrl }: { scent: Sc
         {scent.availability !== 'available' && <span className="text-secondary-foreground">Out of stock</span>}
         <Link to={'/scents/' + scent.slug} state={linkState} aria-label={'View fragrance ' + scent.name}
           className="group inline-flex min-h-10 items-center gap-2 font-semibold text-primary">
-          View fragrance <ArrowRight size={17} aria-hidden className="transition-transform group-hover:translate-x-1 motion-reduce:transform-none" /></Link>
+          View fragrance <ArrowRight size={17} aria-hidden className="transition-transform motion-safe:group-hover:translate-x-1 motion-reduce:transform-none" /></Link>
       </div>
     </div>
   </article>;
@@ -66,17 +86,16 @@ export function ScentCard({ scent, preview = false, collectionUrl }: { scent: Sc
     </div>
   </article>;
 }
+function PublicCardEntrance({ scent, index, collectionUrl }: { scent:Scent; index:number; collectionUrl?:string }) {
+  const part = usePagePart('card', index);
+  return <div {...part} className="h-full min-w-0"><ScentCard scent={scent} collectionUrl={collectionUrl} /></div>;
+}
 export function ScentCardGrid({ scents, featured = false, collectionUrl }: { scents: Scent[]; featured?: boolean; collectionUrl?: string }) {
-  const reduced = useReducedMotion();
   const columns = featured && scents.length === 1 ? 'max-w-sm'
-    : featured && scents.length === 3 ? 'lg:grid-cols-3' : 'lg:grid-cols-3 xl:grid-cols-4';
-  return <div className={'grid grid-cols-1 gap-x-7 gap-y-10 min-[560px]:grid-cols-2 ' + columns}
+    : featured && scents.length === 3 ? 'lg:grid-cols-3' : publicGridTracks;
+  return <div className={publicGridBase + ' ' + columns}
     data-count={scents.length}>{scents.map((scent, index) =>
-    <motion.div className="h-full min-w-0" key={scent.slug}
-      initial={reduced ? false : { opacity:.9, y:4 }} animate={{ opacity:1, y:0 }}
-      transition={{ duration:timing.card, delay:reduced ? 0 : Math.min(index, 4) * .035, ease }}>
-      <ScentCard scent={scent} collectionUrl={collectionUrl} />
-    </motion.div>)}</div>;
+    <PublicCardEntrance key={scent.slug} scent={scent} index={index} collectionUrl={collectionUrl} />)}</div>;
 }
 export function Inquiry({ scent }: { scent: Pick<Scent, 'name' | 'inquiryUrl'> }) {
   const url = safeInquiry(scent.inquiryUrl);
@@ -88,10 +107,19 @@ export function Inquiry({ scent }: { scent: Pick<Scent, 'name' | 'inquiryUrl'> }
   </div>;
 }
 export function ScentPresentation({ scent, preview = false }: { scent: Scent; preview?: boolean }) {
+  const character = formatScentCharacter(scent.scentProfile);
+  const imagePart = usePagePart('heading');
+  const introPart = usePagePart('toolbar');
+  const descriptionPart = usePagePart('card', 0);
+  const notesPart = usePagePart('card', 1);
+  const occasionsPart = usePagePart('card', 2);
+  const weatherPart = usePagePart('card', 3);
+  const characterPart = usePagePart('secondary');
   if (!preview) return <div>
-    <div className="mt-6 grid items-start gap-8 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] xl:gap-16">
-      <ScentImage src={scent.imageUrl} name={scent.name} eager publicView />
+    <div className={profileGrid}>
+      <div {...imagePart} className="min-w-0"><ScentImage src={scent.imageUrl} name={scent.name} eager publicView /></div>
       <div className="min-w-0">
+        <div {...introPart}>
         <p className="text-xs font-medium uppercase tracking-[.15em] text-secondary-foreground">HSI Scent Guide</p>
         <h1 className="mt-3 text-[clamp(2.3rem,4.8vw,4.75rem)] font-semibold leading-[1.04] tracking-[-.05em] break-words">{scent.name}</h1>
         <div className="mt-4 flex flex-wrap items-baseline gap-x-4 gap-y-1">
@@ -99,27 +127,34 @@ export function ScentPresentation({ scent, preview = false }: { scent: Scent; pr
           <span className="text-base text-secondary-foreground">{scent.volumeMl} mL</span>
           <span className="text-sm text-secondary-foreground">{scent.availability === 'available' ? 'Available' : 'Out of stock'}</span>
         </div>
+        </div>
+        <div {...descriptionPart}>
         <p className="mt-5 max-w-[52ch] text-lg leading-relaxed text-secondary-foreground">{scent.shortDescription}</p>
         <div className="mt-6"><Inquiry scent={scent} /></div>
-        {!!scent.mainNotes.length && <section className="mt-7 border-t border-border-strong pt-5">
+        </div>
+        {!!scent.mainNotes.length && <section {...notesPart} className="mt-7 border-t border-border-strong pt-5">
           <h2 className="text-xl font-semibold tracking-tight">Main Notes</h2>
-          <ol className="mt-3 flex flex-wrap gap-x-6 gap-y-3">{scent.mainNotes.map((note,i) =>
-            <li key={i} className="grid gap-1 font-medium"><span className="text-xs text-secondary-foreground" aria-hidden>{String(i + 1).padStart(2, '0')}</span>{note}</li>)}</ol>
+          <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-3">{scent.mainNotes.map((note,i) =>
+            <li key={i} className="font-medium">{note}</li>)}</ul>
         </section>}
-        {!!scent.bestFor.length && <section className="mt-6 border-t border-border pt-5">
+        {!!scent.bestFor.length && <section {...occasionsPart} className="mt-6 border-t border-border pt-5">
           <h2 className="text-xl font-semibold tracking-tight">Best For</h2>
           <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-3 text-secondary-foreground">{scent.bestFor.map(value => {
             const Icon = occasionIcons[value] ?? Sparkle;
             return <li key={value} className="inline-flex items-center gap-2"><Icon size={19} className="text-primary" aria-hidden />{occasionLabel(value)}</li>;
           })}</ul>
         </section>}
-        <section className="mt-6 border-t border-border pt-5"><h2 className="mb-3 text-xl font-semibold tracking-tight">Weather Suitability</h2>
+        <section {...weatherPart} className="mt-6 border-t border-border pt-5"><h2 className="mb-3 text-xl font-semibold tracking-tight">Weather Suitability</h2>
           <WeatherMeter rating={scent.weatherRating} publicView /></section>
       </div>
     </div>
-    {scent.scentProfile && <section className="mt-14 grid gap-3 border-t border-border-strong pt-7 md:mt-20 md:grid-cols-[1fr_2fr] md:gap-10">
-      <h2 className="text-[clamp(1.75rem,3vw,2.75rem)] font-semibold leading-tight tracking-[-.04em]">Scent Character</h2>
-      <p className="max-w-[65ch] whitespace-pre-line text-lg leading-relaxed text-secondary-foreground">{scent.scentProfile}</p>
+    {character.text && <section {...characterPart} className="mt-12 border-t border-border-strong pt-7 md:mt-16">
+      <h2 className={profileHeading}>Scent Character</h2>
+      {character.descriptors.length
+        ? <div className="mt-4 flex flex-wrap gap-2">
+          {character.descriptors.map(descriptor => <span key={descriptor} className="rounded-md bg-surface-elevated px-3 py-1.5 text-base font-medium text-foreground">{descriptor}</span>)}
+        </div>
+        : <p className="mt-4 max-w-[65ch] whitespace-pre-line text-base leading-8 text-secondary-foreground">{character.text}</p>}
     </section>}
   </div>;
   return <div className={'scent-detail-grid' + (preview ? '' : ' scent-detail-public')}>
